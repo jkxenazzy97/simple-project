@@ -1,0 +1,296 @@
+# Daftar kelas hasil dekompilasi jadx (257 file .java) - D4 Trainer 3.1
+# Sumber: ~/work/d4/src/sources
+
+## com/d4trainer/adapter (2 kelas)
+  GameSessionBridge.java
+  NativeBridge.java
+
+## com/d4trainer/bodyguard (11 kelas)
+  BodyguardCatalog.java
+  BodyguardConfig.java
+  BodyguardEntry.java
+  BodyguardGlobalSections.java
+  BodyguardInspectorView.java
+  BodyguardManager.java
+  BodyguardNativeBridge.java
+  BodyguardPanel.java
+  BodyguardProfile.java
+  BodyguardProfileStore.java
+  BodyguardUiHelper.java
+
+## com/d4trainer/core (1 kelas)
+  D4TBootstrap.java
+
+## com/d4trainer/ext (1 kelas)
+  MenuExtender.java
+
+## com/d4trainer/gtav (1 kelas)
+  R.java
+
+## com/d4trainer/overlay (2 kelas)
+  ThemeTransferActivity.java
+  TrainerOverlayService.java
+
+## com/d4trainer/perf (3 kelas)
+  PerfCarSpawnerHelper.java
+  PerfHudController.java
+  PerfRuntime.java
+
+## com/d4trainer/spawner (3 kelas)
+  AddOnCarAction.java
+  AddOnCarPanel.java
+  VehicleCatalog.java
+
+## com/d4trainer/plus (76 kelas)
+  AdvancedOptions.java
+  AdvancedPanel.java
+  AnimAddOnPanel.java
+  AnimAddOnScanner.java
+  CarAddOnPanel.java
+  CarAddOnScanner.java
+  CrashNotes.java
+  CustomGraphicsHelper.java
+  D4ExtBridge.java
+  D4ExtClient.java
+  D4ServiceHelper.java
+  D4TLocale.java
+  D4TMenuRegistrar.java
+  DisplayLaunchHelper.java
+  DualVehicleCatalog.java
+  EditionText.java
+  EnbDocuments.java
+  EngineCheck.java
+  FrameHint.java
+  GTAVNativeActivity161.java
+  GamePressure.java
+  GameVersionDetector.java
+  GameWindow.java
+  GamepadManager.java
+  GamepadOverlayFrame.java
+  GarageRecord.java
+  GraphicsProfiles.java
+  HorizonAbout.java
+  HorizonControls.java
+  HorizonCrash.java
+  HorizonDeck.java
+  HorizonHome$$ExternalSyntheticLambda11.java
+  HorizonHome.java
+  HorizonHud.java
+  HorizonLabels.java
+  HorizonLibrary.java
+  HorizonMenu.java
+  HorizonPhoto.java
+  HorizonPrompt.java
+  HorizonSaves.java
+  HorizonSettings.java
+  LaunchCheck.java
+  LauncherLowMem.java
+  LauncherText.java
+  LauncherUiTheme.java
+  LowMemoryManager.java
+  MissionPad.java
+  ModScanQueue.java
+  NitroSpeedoHud.java
+  OpenIVModSync.java
+  OutfitIndex.java
+  PackCheck.java
+  PedCatalog.java
+  PedModScanner.java
+  Rpf7Tfit2Loader.java
+  SaveFiles.java
+  SaveImport.java
+  SavedPositionPanel.java
+  Spanish.java
+  StudioCatalog.java
+  StudioIndex.java
+  TouchAtlas.java
+  TouchControlHud.java
+  TouchFace.java
+  TrainerDesignTokens.java
+  TrainerHybridMenuView.java
+  TrainerLanguages.java
+  TrainerUiStyle.java
+  TrainerVectorIcons.java
+  VehicleDoorsOverlay.java
+  VehicleSpawnerGridPanel.java
+  WardrobeInput.java
+  WardrobeNumber.java
+  WeaponAddOnPanel.java
+  WeaponAddOnScanner.java
+  WeaponCatalog.java
+
+## com/thegwchr/fuzzy (94 kelas)
+  Achievements.java
+  AchievementsPage.java
+  AppExitManager.java
+  AppUpdate.java
+  Avatars.java
+  BenchmarkResults.java
+  CrashLogStorage.java
+  CrashReport.java
+  CustomRatio.java
+  CustomRatioDialog.java
+  CustomResDialog.java
+  CustomResolution.java
+  D4Plugins.java
+  DepotDownloader.java
+  DepotState.java
+  DownloadService.java
+  GTAVNativeActivity.java
+  GameFolders.java
+  GameImport.java
+  GameRumble.java
+  GameUiFont.java
+  GraphicsPreset.java
+  GtaFrontend.java
+  GwscClient.java
+  GwscEvents.java
+  HorizonDlc.java
+  HorizonMods.java
+  HorizonRadio.java
+  HorizonRow.java
+  InstallResult.java
+  LauncherActivity.java
+  LauncherMusic.java
+  LauncherPlayback.java
+  LocalGameData.java
+  MirrorPicker.java
+  ModMethods.java
+  ModMirror.java
+  ModVault.java
+  ModsBatchInstaller.java
+  ModsEngine.java
+  ModsFormatHelper.java
+  ModsLauncherHook.java
+  ModsManifest.java
+  ModsModel3d.java
+  ModsOiv.java
+  ModsPage.java
+  ModsRar.java
+  ModsRarPpm.java
+  ModsRpf7.java
+  ModsSevenZ.java
+  ModsToggleManager.java
+  ModsYdrWriter.java
+  Origins.java
+  PedDlcSupport.java
+  PresetRows.java
+  ReleaseCheck.java
+  SandboxModeManager.java
+  SaveManager.java
+  SaveManagerDialog.java
+  SocialOverlay.java
+  SocialToasts.java
+  SocialWatcher.java
+  StationBank.java
+  TouchGyro.java
+  TouchGyroMath.java
+  TouchOverlay.java
+  TouchPreviewTransform.java
+  Tr.java
+  UiSounds.java
+  UpdateActivity.java
+  UpdatePackage.java
+  VulkanDrivers.java
+  WeatherGraphics.java
+  a.java
+  b.java
+  c.java
+  d.java
+  f.java
+  g.java
+  h.java
+  i.java
+  j.java
+  l.java
+  m.java
+  n.java
+  o.java
+  p.java
+  q.java
+  r.java
+  s.java
+  t.java
+  u.java
+  v.java
+  w.java
+
+## a (8 kelas)
+  a.java
+  c.java
+  d.java
+  e.java
+  f.java
+  g.java
+  h.java
+  i.java
+
+## b (2 kelas)
+  a.java
+  b.java
+
+## c (29 kelas)
+  A.java
+  B.java
+  C.java
+  C0027c.java
+  C0030f.java
+  C0031g.java
+  C0036l.java
+  ChoreographerFrameCallbackC0028d.java
+  D.java
+  E.java
+  F.java
+  G.java
+  J.java
+  K.java
+  L.java
+  RunnableC0029e.java
+  RunnableC0034j.java
+  ViewOnClickListenerC0035k.java
+  m.java
+  o.java
+  p.java
+  q.java
+  s.java
+  t.java
+  u.java
+  v.java
+  w.java
+  x.java
+  y.java
+
+## d (9 kelas)
+  a.java
+  c.java
+  d.java
+  e.java
+  f.java
+  g.java
+  h.java
+  l.java
+  m.java
+
+## e (12 kelas)
+  a.java
+  b.java
+  c.java
+  d.java
+  e.java
+  f.java
+  g.java
+  h.java
+  i.java
+  j.java
+  k.java
+  l.java
+
+## f (1 kelas)
+  a.java
+
+## g (1 kelas)
+  a.java
+
+## android/window (1 kelas)
+  OnBackInvokedCallback.java
+

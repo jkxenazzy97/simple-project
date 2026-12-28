@@ -1,0 +1,17 @@
+Tambahkan fitur speedometer ala Need for Speed ke project trainer GTA V saya (single player).
+Jangan ubah fitur yang sudah ada. Pakai bahasa/framework yang sama dengan project ini.
+
+Lihat daftar_gambar.png untuk mengenali aset. Semua PNG transparan.
+Perkiraan fungsi (cocokkan dengan gambarnya):
+- rc1, rc9: background (siang, malam)
+- rc2: dial RPM 0-9
+- rc3 sampai rc7: bar merah kesehatan mesin (kosong sampai penuh)
+- rc10 / rc12: dial MPH / KMH
+- rc8, rc11, rc14: jarum
+- rc17, rc18: indikator hijau dan panah sein
+- rc19 / rc20: shift up / shift down
+- custom_*: skin tambahan
+
+Fitur: kecepatan (KMH/MPH), jarum RPM, gigi (P/R/1-6), kesehatan mesin,
+toggle on/off dari menu trainer, sembunyikan saat tidak di kendaraan.
+Saya akan menyalin file gambar ke folder game sendiri; tulis kode yang memuatnya dari folder itu.

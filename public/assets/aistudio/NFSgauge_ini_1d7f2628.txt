@@ -1,0 +1,44 @@
+[NFSgauge]
+
+;VERSION 2.63.2
+
+Press ' * ' to open in-game menu.
+==========================================================================================
+open_menu_key = 0x6A	    ;  default:0x6A  | The key to open the in-game menu. 
+blinker_right_key = 0x27;   ;  default:0x27  | The key to activate right blinker.
+blinker_left_key = 0x25;    ;  default:0x25  | The key to activate left blinker.
+==========================================================================================
+;Comsmetic Settings:
+
+skin_id =1	   
+font =0		    	   ;  default:0     | font of the speed and gear | 0 < value < 3
+scale =1000.000000
+posx =8500.000000
+posy =8500.000000
+transparency_percent =80   ;  default:80    | alpha level 	       | 0 < value < 100
+update_hertz =28
+enable_custom_bg = 0
+------------------------------------------------------------------------------------
+;Advanced Settings:
+
+speed_units =1
+wait_for_car_name =0	
+counter_mileage =0
+extract_imgs = 1
+
+enable_first_view=1
+enable_max_red_speed =1    
+enable_night_light =1
+
+enable_bicycle=1
+enable_bike=1
+enable_boat=1
+enable_heli=1
+enable_quadbike=1
+enable_train=1
+enable_submersible=1
+enable_plane=1
+enable_car=1
+blinkers=0
+shift_assist=0
+shift_indicators=1

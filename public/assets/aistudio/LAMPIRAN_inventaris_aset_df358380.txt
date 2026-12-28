@@ -1,0 +1,100 @@
+# Inventaris aset APK D4 Trainer 3.1
+# Sumber: ~/work/d4/smali/assets (hasil apktool d)
+
+## Ringkasan folder
+  achievements      155 file  501K
+  build-stamp            11 bytes
+  gwsc.properties       156 bytes
+  horizon           205 file  6.0M
+  hud                 2 file  244K
+  launcher           13 file  3.3M
+  origins.conf          854 bytes
+  pipeline-seed.list  2080524 bytes
+  preload-url            45 bytes
+  sandbox_save        1 file  568K
+  touch              84 file  42M
+  ui                  4 file  3.5M
+
+## File launcher
+  211484  launcher/background1.jpg
+  196238  launcher/background2.jpg
+  153075  launcher/background3.jpg
+  188839  launcher/background4.jpg
+  585675  launcher/cover.png
+  359758  launcher/online/background1.png
+  400933  launcher/online/background2.png
+  366739  launcher/online/background3.png
+  217168  launcher/online/cover.png
+  141655  launcher/sandbox/background1.jpg
+  148398  launcher/sandbox/background2.jpg
+  141132  launcher/sandbox/background3.jpg
+  211486  launcher/sandbox/background4.jpg
+
+## File hud
+  47720  hud/chalet.otf
+  195302  hud/font.bin
+
+## File ui
+  10058  ui/select_choose.wav
+  18518  ui/select_choose_accept.wav
+  18516  ui/select_choose_back-or-decline.wav
+  3587480  ui/snd0_bgm.mp3
+
+## File sandbox_save
+  576216  sandbox_save/SGTA50000
+
+## File touch (contoh 20 pertama dari 84)
+  577  touch/README.md
+  13108  touch/action.png
+  9011  touch/aim.png
+  5348  touch/ascend.png
+  42115632  touch/atlas.bin
+  15711  touch/back.png
+  15415  touch/behind.png
+  17682  touch/block.png
+  14450  touch/bomb.png
+  15339  touch/boost.png
+  5992  touch/brake.png
+  15672  touch/chat_all.png
+  16807  touch/chat_team.png
+  17068  touch/cinematic.png
+  18051  touch/counter.png
+  11846  touch/cover.png
+  16799  touch/crouch.png
+  18517  touch/deploy.png
+  5326  touch/descend.png
+  21662  touch/detach.png
+
+## File horizon (contoh 20 pertama dari 205)
+  56553  horizon/art_car.png
+  57209  horizon/art_city.png
+  41974  horizon/art_cloud.png
+  43464  horizon/art_cubes.png
+  108658  horizon/art_garage.png
+  48728  horizon/art_hoodie.png
+  46727  horizon/art_map.png
+  41262  horizon/art_monitor.png
+  46189  horizon/art_target.png
+  46241  horizon/art_watch.png
+  15173  horizon/car_0_0.png
+  14293  horizon/car_0_1.png
+  15411  horizon/car_0_2.png
+  16793  horizon/car_0_3.png
+  13941  horizon/car_0_4.png
+  14195  horizon/car_0_5.png
+  15173  horizon/car_0_6.png
+  16567  horizon/car_0_7.png
+  6377  horizon/car_10_0.png
+  9217  horizon/car_11_0.png
+
+## File achievements (contoh 10 pertama dari 155)
+  77820  achievements/achievements.json
+  2187  achievements/images/ACH00.jpg
+  2350  achievements/images/ACH00_gray.jpg
+  2272  achievements/images/ACH01.jpg
+  2440  achievements/images/ACH01_gray.jpg
+  2301  achievements/images/ACH02.jpg
+  2474  achievements/images/ACH02_gray.jpg
+  2260  achievements/images/ACH03.jpg
+  2422  achievements/images/ACH03_gray.jpg
+  2192  achievements/images/ACH04.jpg

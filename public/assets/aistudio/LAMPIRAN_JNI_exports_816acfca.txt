@@ -1,0 +1,136 @@
+# JNI exports & native library inventory - D4 Trainer 3.1
+# Sumber: ~/work/d4/smali/lib/arm64-v8a/ (hasil apktool d dari APK)
+
+libd4bodyguard.so               58960 bytes  jni=4   sha256=bca5169108bac19787b9ce816ec468da09e97468b0ff6621e9da88474b9f6815
+libd4bodyguard161.so            58960 bytes  jni=4   sha256=3b28e7694e6f61501d070392f2e403d40aab0e9f6cecef0e7081bbda2e1a1fa4
+libd4ext.so                   1377032 bytes  jni=17  sha256=b810b60519dfe0ebf012dacb34b1d6a4c58d02d22256bc16ad116906d47fdc13
+libd4pedabi.so                  25848 bytes  jni=0   sha256=fb541bde5414ece49c78b8e78318517c5bf6bcaa84ed7c69798887999a171d37
+libd4trainer.so                475136 bytes  jni=8   sha256=15532826bb9f7f20ab95a7404925a7d67a0dd548483af3087a8568f6db8f3189
+libd4trainer161.so             475136 bytes  jni=8   sha256=9099daf964defd5c3260c25a4382a5220ee9e5b01fef06045b77d4dbf2f287f6
+libfile_redirect_hook.so         4184 bytes  jni=0   sha256=0ef53ed80c5244e286863efd1872f2700ca0d7b0bc4a1dfd84752fbaa6a44ed5
+libfzvulkan.so                 339512 bytes  jni=0   sha256=03de771907f3a978e8df514db2a10761b4b6f34e68ca77171c47feb4418714de
+libgsl_alloc_hook.so             4496 bytes  jni=0   sha256=7822a3e76984eaf714ace6940b8ebe64921af3653bbb70378b80c6788f23119e
+libgt61.so                   52976552 bytes  jni=18  sha256=9c5b02a295d38f94fbd93598f0ead2360701c45a1ffde835abd6051b60929d25
+libgtav.so                   53102504 bytes  jni=18  sha256=feadcb04e7036b96e01ca1e8917070e8840269607c1c72f91e977d7919ca4cba
+libhook_impl.so                251440 bytes  jni=0   sha256=61664d194784a6b2a7540a755e0013f7b332ee9d2174560df2326cfed33f768c
+libmain_hook.so                  4400 bytes  jni=0   sha256=399fd4771092582d691ec4dd566e48a7c12ec1f8cb48f8dd75659c98c5c4464d
+
+=== libd4bodyguard.so ===
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeExecCommand
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeInit
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeSetOnlineBlocked
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeShutdown
+  DT_NEEDED: liblog.so libdl.so libm.so libc.so 
+
+=== libd4bodyguard161.so ===
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeExecCommand
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeInit
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeSetOnlineBlocked
+Java_com_d4trainer_bodyguard_BodyguardNativeBridge_nativeShutdown
+  DT_NEEDED: liblog.so libdl.so libm.so libc.so 
+
+=== libd4ext.so ===
+Java_com_d4trainer_plus_D4ExtBridge_nativeExecute
+Java_com_d4trainer_plus_D4ExtBridge_nativeInit
+Java_com_d4trainer_plus_D4ExtBridge_nativeInstallEarlyBootHooks
+Java_com_d4trainer_plus_D4ExtBridge_nativeInstallModsRedirect
+Java_com_d4trainer_plus_D4ExtBridge_nativeIsReady
+Java_com_d4trainer_plus_D4ExtBridge_nativeOnTrimMemory
+Java_com_d4trainer_plus_D4ExtBridge_nativePurgeIdleHeap
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetAspectRatio
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetGamepadConfig
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetMenuState
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetModPoolTier
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetTouchInput
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetTouchOffset
+Java_com_d4trainer_plus_D4ExtBridge_nativeSetTouchViewport
+Java_com_d4trainer_plus_HorizonSettings_nativeGraphics
+Java_com_thegwchr_fuzzy_D4Plugins_attach
+Java_com_thegwchr_fuzzy_D4Plugins_state
+  export: JNI_OnLoad
+  DT_NEEDED: liblog.so libdl.so libandroid.so libm.so libc.so 
+
+=== libd4pedabi.so ===
+  DT_NEEDED: 
+
+=== libd4trainer.so ===
+Java_com_d4trainer_adapter_NativeBridge_nativeExecCommand
+Java_com_d4trainer_adapter_NativeBridge_nativeGetStatusCode
+Java_com_d4trainer_adapter_NativeBridge_nativeGetStatusText
+Java_com_d4trainer_adapter_NativeBridge_nativeGetTickCount
+Java_com_d4trainer_adapter_NativeBridge_nativeInit
+Java_com_d4trainer_adapter_NativeBridge_nativeResetAll
+Java_com_d4trainer_adapter_NativeBridge_nativeSetOnlineBlocked
+Java_com_d4trainer_adapter_NativeBridge_nativeShutdown
+  DT_NEEDED: liblog.so libdl.so libm.so libc.so 
+
+=== libd4trainer161.so ===
+Java_com_d4trainer_adapter_NativeBridge_nativeExecCommand
+Java_com_d4trainer_adapter_NativeBridge_nativeGetStatusCode
+Java_com_d4trainer_adapter_NativeBridge_nativeGetStatusText
+Java_com_d4trainer_adapter_NativeBridge_nativeGetTickCount
+Java_com_d4trainer_adapter_NativeBridge_nativeInit
+Java_com_d4trainer_adapter_NativeBridge_nativeResetAll
+Java_com_d4trainer_adapter_NativeBridge_nativeSetOnlineBlocked
+Java_com_d4trainer_adapter_NativeBridge_nativeShutdown
+  DT_NEEDED: liblog.so libdl.so libm.so libc.so 
+
+=== libfile_redirect_hook.so ===
+  DT_NEEDED: libhook_impl.so libandroid.so libdl.so liblog.so libm.so libc.so 
+
+=== libfzvulkan.so ===
+  DT_NEEDED: liblog.so libdl.so libandroid.so libm.so libc.so 
+
+=== libgsl_alloc_hook.so ===
+  DT_NEEDED: libhook_impl.so libandroid.so libdl.so liblog.so libm.so libc.so 
+
+=== libgt61.so ===
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeBackKey
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeBatteryStats
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeCrashRelay
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeInOnlineSession
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeInviteGamer
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeJoinGamer
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeOverlayClosed
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetDisplayRefreshRate
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetRefreshRates
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetTextInputVisible
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSubmitTextInputResult
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchDrawList
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchEditor
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchGlyph
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchGyro
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchHint
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchPreview
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeWantsPointerCapture
+  export: ANativeActivity_onCreate
+  DT_NEEDED: libandroid.so liblog.so libaaudio.so libfzvulkan.so libdl.so libm.so libc.so 
+
+=== libgtav.so ===
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeBackKey
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeBatteryStats
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeCrashRelay
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeInOnlineSession
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeInviteGamer
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeJoinGamer
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeOverlayClosed
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetDisplayRefreshRate
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetRefreshRates
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSetTextInputVisible
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeSubmitTextInputResult
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchDrawList
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchEditor
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchGlyph
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchGyro
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchHint
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeTouchPreview
+Java_com_thegwchr_fuzzy_GTAVNativeActivity_nativeWantsPointerCapture
+  export: ANativeActivity_onCreate
+  DT_NEEDED: libandroid.so liblog.so libaaudio.so libfzvulkan.so libdl.so libm.so libc.so 
+
+=== libhook_impl.so ===
+  DT_NEEDED: liblog.so libandroid.so libdl.so libm.so libc.so 
+
+=== libmain_hook.so ===
+  DT_NEEDED: libhook_impl.so libandroid.so libdl.so liblog.so libm.so libc.so 
+

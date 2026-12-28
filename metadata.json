@@ -1,0 +1,6 @@
+{
+  "name": "Simple Project",
+  "description": "Simple Project — GTA V launcher UI with integrated SIM Trainer overlay crafted in iOS 27 Liquid Glass",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

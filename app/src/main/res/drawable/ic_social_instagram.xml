@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Outer rounded square camera frame -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.75,2h8.5C19.42,2 22,4.58 22,7.75v8.5C22,19.42 19.42,22 16.25,22h-8.5C4.58,22 2,19.42 2,16.25v-8.5C2,4.58 4.58,2 7.75,2zM7.75,3.8C5.57,3.8 3.8,5.57 3.8,7.75v8.5c0,2.18 1.77,3.95 3.95,3.95h8.5c2.18,0 3.95,-1.77 3.95,-3.95v-8.5c0,-2.18 -1.77,-3.95 -3.95,-3.95h-8.5z" />
+    <!-- Center camera lens ring -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,6.85c-2.84,0 -5.15,2.31 -5.15,5.15s2.31,5.15 5.15,5.15 5.15,-2.31 5.15,-5.15 -2.31,-5.15 -5.15,-5.15zM12,15.35c-1.85,0 -3.35,-1.5 -3.35,-3.35s1.5,-3.35 3.35,-3.35 3.35,1.5 3.35,3.35 -1.5,3.35 -3.35,3.35z" />
+    <!-- Flash / shutter dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M17.35,5.45a1.2,1.2 0,1 1,0 2.4,1.2 1.2 0,0 1,0 -2.4z" />
+</vector>
