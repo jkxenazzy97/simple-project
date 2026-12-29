@@ -20,7 +20,8 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 
 enum class KnvjPickPurpose {
-    IMPOR_MOD
+    IMPOR_MOD,
+    CRASH_LOG
 }
 
 enum class KnvjPackageKind(val label: String) {
@@ -304,9 +305,38 @@ object KnvjStorage {
         }
     }
 
+    data class KnvjPersistedSnapshot(
+        val stagedPackages: List<KnvjStagedPackage> = emptyList(),
+        val history: List<KnvjStageHistoryEntry> = emptyList(),
+        val backups: List<KnvjBackupRecord> = emptyList(),
+        val installedMods: List<KnvjInstalledModRecord> = emptyList(),
+        val safGameTreeUri: String = ""
+    )
+
     fun loadPersistedState(context: Context): Pair<List<KnvjStagedPackage>, List<KnvjStageHistoryEntry>> {
+        val snap = loadPersistedFullState(context)
+        return snap.stagedPackages to snap.history
+    }
+
+    fun savePersistedState(
+        context: Context,
+        stagedPackages: List<KnvjStagedPackage>,
+        history: List<KnvjStageHistoryEntry>
+    ) {
+        val current = loadPersistedFullState(context)
+        savePersistedFullState(
+            context = context,
+            stagedPackages = stagedPackages,
+            history = history,
+            backups = current.backups,
+            installedMods = current.installedMods,
+            safGameTreeUri = current.safGameTreeUri
+        )
+    }
+
+    fun loadPersistedFullState(context: Context): KnvjPersistedSnapshot {
         val f = stateFile(context)
-        if (!f.exists()) return emptyList<KnvjStagedPackage>() to emptyList()
+        if (!f.exists()) return KnvjPersistedSnapshot()
         return runCatching {
             val root = JSONObject(f.readText())
             val staged = mutableListOf<KnvjStagedPackage>()
@@ -363,14 +393,26 @@ object KnvjStorage {
                     )
                 }
             }
-            staged to history
-        }.getOrDefault(emptyList<KnvjStagedPackage>() to emptyList())
+            val backups = KnvjBackupStore.decodeBackupsJson(root.optJSONArray("backups"))
+            val installed = KnvjCarInstaller.decodeInstalledModsJson(root.optJSONArray("installedMods"))
+            val safTree = root.optString("safGameTreeUri", "")
+            KnvjPersistedSnapshot(
+                stagedPackages = staged,
+                history = history,
+                backups = backups,
+                installedMods = installed,
+                safGameTreeUri = safTree
+            )
+        }.getOrDefault(KnvjPersistedSnapshot())
     }
 
-    fun savePersistedState(
+    fun savePersistedFullState(
         context: Context,
         stagedPackages: List<KnvjStagedPackage>,
-        history: List<KnvjStageHistoryEntry>
+        history: List<KnvjStageHistoryEntry>,
+        backups: List<KnvjBackupRecord>,
+        installedMods: List<KnvjInstalledModRecord> = emptyList(),
+        safGameTreeUri: String
     ) {
         runCatching {
             val stagedArr = JSONArray()
@@ -411,6 +453,9 @@ object KnvjStorage {
             val root = JSONObject()
                 .put("stagedPackages", stagedArr)
                 .put("history", histArr)
+                .put("backups", KnvjBackupStore.encodeBackupsJson(backups))
+                .put("installedMods", KnvjCarInstaller.encodeInstalledModsJson(installedMods))
+                .put("safGameTreeUri", safGameTreeUri)
             val target = stateFile(context)
             val tmp = File(context.filesDir, "knvj_stage_state.json.tmp")
             tmp.writeText(root.toString())

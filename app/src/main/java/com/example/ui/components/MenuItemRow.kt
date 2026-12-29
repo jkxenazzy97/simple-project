@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +52,11 @@ import androidx.compose.ui.unit.sp
 import com.example.bridge.MenuItem
 import com.example.bridge.MenuItemType
 import com.example.ui.theme.DisplaySans
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassSlider
 import com.example.ui.theme.LiquidGlassToggle
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalTrainerPalette
 import com.example.ui.theme.TelemetryMono
 
@@ -83,6 +85,7 @@ fun MenuItemRow(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTrainerPalette.current
+    val glass = LocalGlassConfig.current
     val title = if (useIndonesian) item.labelId else item.label
 
     if (item.type == MenuItemType.SECTION_HEADER) {
@@ -90,8 +93,8 @@ fun MenuItemRow(
             text = title.uppercase(),
             fontFamily = TelemetryMono,
             fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textMuted,
+            fontWeight = FontWeight.Bold,
+            color = palette.titleSection,
             letterSpacing = 1.0.sp,
             modifier = modifier.padding(top = 10.dp, bottom = 2.dp, start = 6.dp)
         )
@@ -122,7 +125,7 @@ fun MenuItemRow(
             },
         shape = RoundedCornerShape(16.dp),
         containerColor = palette.glassElevated,
-        alphaOverride = 0.36f,
+        alphaOverride = (glass.opacity * 0.65f).coerceIn(0.03f, 0.58f),
         elevation = 0.dp,
         borderWidth = 0.75.dp
     ) {
@@ -152,8 +155,8 @@ fun MenuItemRow(
                         text = title,
                         fontFamily = DisplaySans,
                         fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.textPrimary,
+                        fontWeight = if (item.type == MenuItemType.SUBMENU) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (item.type == MenuItemType.SUBMENU) palette.titleDisplay else palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -187,7 +190,7 @@ fun MenuItemRow(
                         Icon(
                             imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                             contentDescription = "Favorite",
-                            tint = if (isFavorite) palette.warning else Color.White.copy(alpha = 0.28f),
+                            tint = if (isFavorite) palette.warning else palette.textMuted.copy(alpha = 0.55f),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -205,7 +208,7 @@ fun MenuItemRow(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = "Open",
-                                tint = Color.White.copy(alpha = 0.45f),
+                                tint = palette.titleSection.copy(alpha = 0.85f),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -224,14 +227,14 @@ fun MenuItemRow(
                                 .padding(end = 8.dp)
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+                                .background(palette.accent.copy(alpha = 0.14f))
+                                .border(0.75.dp, palette.accent.copy(alpha = 0.38f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = "Run",
-                                tint = palette.textPrimary,
+                                tint = palette.accent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -278,8 +281,8 @@ fun MenuItemRow(
                                 text = formatStr.format(sliderValue),
                                 fontFamily = TelemetryMono,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.textPrimary
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accent
                             )
                         }
                     }
@@ -295,12 +298,13 @@ fun MenuItemRow(
                                 val active = idx == selectIndex
                                 Surface(
                                     onClick = { onExecute(item, idx) },
-                                    color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.48f),
                                     shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(
                                         0.75.dp,
-                                        if (active) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
-                                    )
+                                        if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = opt,
@@ -332,7 +336,7 @@ fun MenuItemRow(
                                 placeholder = { Text(item.description, fontSize = 11.sp, maxLines = 1) },
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = palette.accent,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                                    unfocusedBorderColor = palette.glassBorderTop.copy(alpha = 0.32f),
                                     focusedTextColor = palette.textPrimary,
                                     unfocusedTextColor = palette.textPrimary
                                 ),
@@ -345,7 +349,8 @@ fun MenuItemRow(
                                     containerColor = palette.accent,
                                     contentColor = palette.onAccent
                                 ),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("Set", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                             }
@@ -364,12 +369,13 @@ fun MenuItemRow(
                                 val selected = hex == activeColor
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(28.dp)
                                         .clip(CircleShape)
                                         .background(Color(hex))
                                         .border(
                                             width = if (selected) 2.dp else 0.8.dp,
-                                            color = if (selected) Color.White else Color.White.copy(alpha = 0.35f),
+                                            color = if (selected) palette.textPrimary else palette.glassBorderBottom.copy(alpha = 0.45f),
                                             shape = CircleShape
                                         )
                                         .clickable { onPickColor(item, hex) }
@@ -391,15 +397,15 @@ fun ItemInspectorDialog(
     onDismiss: () -> Unit
 ) {
     val palette = LocalTrainerPalette.current
-    AlertDialog(
+    LiquidGlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.glassElevated,
         title = {
             Text(
                 text = item.labelId,
                 fontFamily = DisplaySans,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                fontSize = 15.5.sp,
+                color = palette.titleDisplay
             )
         },
         text = {
@@ -433,7 +439,7 @@ fun ItemInspectorDialog(
 private fun DetailLine(label: String, value: String) {
     val palette = LocalTrainerPalette.current
     Column {
-        Text(label.uppercase(), fontFamily = TelemetryMono, fontSize = 9.5.sp, color = palette.textSecondary)
+        Text(label.uppercase(), fontFamily = TelemetryMono, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
         Text(value, fontFamily = DisplaySans, fontSize = 12.sp, color = palette.textPrimary)
     }
 }

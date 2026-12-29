@@ -47,7 +47,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -68,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -90,6 +90,7 @@ import com.example.data.NosGamepadButton
 import com.example.data.TrainerLocale
 import com.example.data.knvj.KnvjPickPurpose
 import com.example.ui.components.ItemInspectorDialog
+import com.example.ui.components.LaunchLoadingOverlay
 import com.example.ui.components.NosHud
 import com.example.ui.components.OnboardingOverlay
 import com.example.ui.components.SpeedometerHud
@@ -109,6 +110,7 @@ import com.example.ui.theme.DisplaySans
 import com.example.ui.theme.GlassColorSwatches
 import com.example.ui.theme.LiquidBackgroundCanvas
 import com.example.ui.theme.LiquidGlassConfig
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LocalTrainerPalette
 import com.example.ui.theme.SimpleTheme
 import com.example.ui.theme.TelemetryMono
@@ -175,13 +177,23 @@ private fun SimpleProjectApp(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val basePalette = TrainerPalettes.byId(state.themeId)
     val customAccentSwatch = state.customAccentId?.let { id -> GlassColorSwatches.accentColors.firstOrNull { it.id == id } }
-    val palette = if (customAccentSwatch != null) {
+    val customTitleSwatch = state.customTitleColorId?.let { id -> GlassColorSwatches.titleFontColors.firstOrNull { it.id == id } }
+    val accentPalette = if (customAccentSwatch != null) {
         basePalette.copy(
             accent = Color(customAccentSwatch.hex),
             onAccent = Color(customAccentSwatch.onHex)
         )
     } else {
         basePalette
+    }
+    val palette = if (customTitleSwatch != null) {
+        val displayCol = Color(customTitleSwatch.hex)
+        accentPalette.copy(
+            titleDisplay = displayCol,
+            titleSection = lerp(displayCol, accentPalette.accentSecondary, 0.45f)
+        )
+    } else {
+        accentPalette
     }
     val toggleSwatch = GlassColorSwatches.toggleColors.firstOrNull { it.id == state.toggleColorId }
         ?: GlassColorSwatches.toggleColors.first()
@@ -216,9 +228,19 @@ private fun SimpleProjectApp(
             vm.knvj.onDocumentPicked(uri)
         }
     }
+    val knvjTreePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            vm.knvj.onGameFolderTreePicked(uri)
+        }
+    }
     val openKnvjFilePicker: (KnvjPickPurpose) -> Unit = { purpose ->
         vm.knvj.setPendingPick(purpose)
         knvjDocPicker.launch(arrayOf("*/*"))
+    }
+    val openKnvjGameFolderPicker: () -> Unit = {
+        knvjTreePicker.launch(null)
     }
     val legacyStoragePermsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -239,11 +261,17 @@ private fun SimpleProjectApp(
         }
     }
 
-    BackHandler(enabled = state.isInGame || state.launcherTab != LauncherTab.HOME) {
+    BackHandler(
+        enabled = state.isInGame ||
+            state.launcherTab != LauncherTab.HOME ||
+            state.activeModal != WorkspaceModal.NONE ||
+            state.selectedItem != null ||
+            state.confirmPendingItem != null
+    ) {
         if (state.isInGame) {
             if (!vm.navigateBack()) vm.exitToLauncher()
         } else {
-            vm.setLauncherTab(LauncherTab.HOME)
+            if (!vm.navigateBack()) vm.setLauncherTab(LauncherTab.HOME)
         }
     }
 
@@ -257,7 +285,8 @@ private fun SimpleProjectApp(
             hapticsEnabled = state.hapticsEnabled,
             showTelemetry = state.showTelemetry,
             toggleActiveColor = Color(toggleSwatch.hex),
-            glassEnabled = state.glassEnabled
+            glassEnabled = state.glassEnabled,
+            designStyle = state.uiDesignStyle
         )
     ) {
         Box(
@@ -274,12 +303,24 @@ private fun SimpleProjectApp(
                     false
                 }
         ) {
-            // Swappable background layer (neutral on-hold canvas by default)
-            LiquidBackgroundCanvas(
-                preset = state.backgroundPreset,
-                customBackground = state.customBackground,
-                backgroundBlurDp = state.backgroundBlur
-            )
+            // Launcher background strictly stays on Launcher; In-Game uses an isolated neutral dark stage
+            if (!state.isInGame) {
+                LiquidBackgroundCanvas(
+                    preset = state.backgroundPreset,
+                    customBackground = state.customBackground,
+                    backgroundBlurDp = state.backgroundBlur
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF0E121B), Color(0xFF050609))
+                            )
+                        )
+                )
+            }
 
             // Subtle RaceTurbo screen-edge glow while NOS is actively boosting
             AnimatedVisibility(
@@ -331,16 +372,18 @@ private fun SimpleProjectApp(
                             onPickBackgroundPhoto = openPhotoPicker,
                             onPickTrainerWallpaper = openTrainerWallpaperPicker,
                             onPickKnvjFile = openKnvjFilePicker,
+                            onPickKnvjGameFolder = openKnvjGameFolderPicker,
                             onRequestKnvjStorage = requestKnvjStorage
                         )
                     } else {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // Subtle in-game viewport indicator & Return-to-Launcher glass capsule
+                            val isPixel = state.uiDesignStyle == com.example.ui.theme.UiDesignStyle.PIXEL_ANDROID
+                            // Subtle in-game viewport indicator & Return-to-Launcher capsule
                             Surface(
                                 onClick = { vm.exitToLauncher() },
-                                color = palette.glassRail.copy(alpha = 0.72f),
+                                color = if (isPixel) palette.glassElevated.copy(alpha = 0.94f) else palette.glassRail.copy(alpha = 0.72f),
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.35f)),
+                                border = if (isPixel) BorderStroke(0.8.dp, palette.textMuted.copy(alpha = 0.25f)) else BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
                                     .testTag("back_to_launcher_pill")
@@ -665,17 +708,36 @@ private fun SimpleProjectApp(
                 )
             }
 
+            // Full-screen adaptive GTA V launch loading overlay (iOS spinner vs Pixel spectrum wave)
+            AnimatedVisibility(
+                visible = state.isLaunching,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                LaunchLoadingOverlay(
+                    state = state,
+                    onCancel = { vm.cancelLaunch() }
+                )
+            }
+
             // Item detail inspector dialog
             state.selectedItem?.let { item ->
                 ItemInspectorDialog(item = item, onDismiss = { vm.inspectItem(null) })
             }
 
-            // Confirm dialog for Type 9 actions
+            // Confirm dialog for Type 9 actions (iOS 27 Liquid Glass)
             state.confirmPendingItem?.let { item ->
-                AlertDialog(
+                LiquidGlassDialog(
                     onDismissRequest = { vm.requestConfirm(null) },
-                    containerColor = palette.glassElevated,
-                    title = { Text(item.labelId, fontFamily = DisplaySans, color = palette.textPrimary) },
+                    title = {
+                        Text(
+                            text = item.labelId,
+                            fontFamily = DisplaySans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp,
+                            color = palette.titleDisplay
+                        )
+                    },
                     text = {
                         Text(
                             text = item.confirmMessage ?: "Are you sure you want to proceed?",
@@ -699,7 +761,8 @@ private fun SimpleProjectApp(
                                     vm.executeMenuItem(target, null)
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.danger, contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.danger, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(strings.confirm, fontWeight = FontWeight.Bold)
                         }

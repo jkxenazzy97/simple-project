@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -54,6 +53,8 @@ import com.example.data.knvj.KnvjStorage
 import com.example.ui.state.KnvjUiState
 import com.example.ui.state.SimpleUiState
 import com.example.ui.state.SimpleViewModel
+import com.example.ui.theme.DisplaySans
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassToggle
 import com.example.ui.theme.LocalTrainerPalette
@@ -155,8 +156,8 @@ fun KnvjStoragePermissionStrip(
                 onClick = onRequestStorage,
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(0.8.dp, tint),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                modifier = Modifier.testTag("knvj_storage_grant_chip")
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_storage_grant_chip")
             ) {
                 Text("Izinkan", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = tint)
             }
@@ -240,16 +241,16 @@ fun KnvjPackageInspectorDialog(
     onDismiss: () -> Unit
 ) {
     val palette = LocalTrainerPalette.current
-    AlertDialog(
+    LiquidGlassDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.glassBase.copy(alpha = 0.96f),
         icon = { Icon(Icons.Rounded.FolderOpen, null, tint = palette.accent) },
         title = {
             Text(
                 text = pkg.displayName,
+                fontFamily = DisplaySans,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                color = palette.titleDisplay
             )
         },
         text = {
@@ -275,7 +276,7 @@ fun KnvjPackageInspectorDialog(
                         text = "Isi arsip (${pkg.totalZipEntries} file):",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
+                        color = palette.titleSection
                     )
                     LazyColumn(
                         modifier = Modifier
@@ -326,7 +327,7 @@ fun KnvjStageHistorySection(
         contentPadding = PaddingValues(bottom = 12.dp)
     ) {
         item {
-            LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, alphaOverride = 0.68f, elevation = 3.dp) {
+            LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, opacityScale = 0.88f, elevation = 3.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -334,10 +335,14 @@ fun KnvjStageHistorySection(
                     Icon(Icons.Rounded.History, null, tint = palette.accent, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Riwayat Staging Permanen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        Text("Riwayat Staging Permanen", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay)
                         Text("${knvj.history.size} catatan tersimpan di penyimpanan aplikasi", fontSize = 10.5.sp, color = palette.textMuted)
                     }
-                    OutlinedButton(onClick = { viewModel.knvj.clearHistory() }, shape = RoundedCornerShape(12.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.knvj.clearHistory() },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_clear_history_top_btn")
+                    ) {
                         Text("Bersihkan", fontSize = 11.sp)
                     }
                 }
@@ -345,7 +350,7 @@ fun KnvjStageHistorySection(
         }
         if (knvj.history.isEmpty()) {
             item {
-                LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, alphaOverride = 0.62f, elevation = 2.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, opacityScale = 0.84f, elevation = 2.dp) {
                     Text(
                         "Belum ada riwayat. Gunakan Impor mod untuk menyalin & memeriksa paket.",
                         fontSize = 12.sp,
@@ -357,7 +362,7 @@ fun KnvjStageHistorySection(
         } else {
             items(knvj.history, key = { it.id }) { h ->
                 val tint = if (h.ok) palette.success else palette.danger
-                LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.65f, elevation = 2.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.86f, elevation = 2.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(
@@ -399,6 +404,7 @@ fun KnvjStageSettingsSection(
     state: SimpleUiState,
     viewModel: SimpleViewModel,
     onRequestStoragePermission: () -> Unit,
+    onPickGameFolder: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTrainerPalette.current
@@ -409,54 +415,82 @@ fun KnvjStageSettingsSection(
         contentPadding = PaddingValues(bottom = 12.dp)
     ) {
         item {
-            LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.72f) {
+            LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.90f) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Setelan KNVJ Mod (Tahap 1)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                    Text("Setelan KNVJ Mod (Tahap 1–6)", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay)
                     KnvjStoragePermissionStrip(
                         granted = st?.granted == true,
                         onRequestStorage = onRequestStoragePermission
                     )
                     if (st != null) {
+                        val knvjState = state.knvj
                         Text(
                             text = "Folder staging: ${st.stagingDirPath}\n" +
-                                "Paket di staging: ${st.stagingCount} file (${KnvjStorage.formatBytes(st.stagingBytes)})\n" +
-                                "Status penulisan game: Nonaktif (Tahap 1 belum menulis ke file game)",
+                                "Staging: ${st.stagingCount} file (${KnvjStorage.formatBytes(st.stagingBytes)}) • Riwayat: ${knvjState.history.size} entri\n" +
+                                "Mod terpasang: ${knvjState.installedMods.size} • Cadangan: ${knvjState.backups.size} file .bak\n" +
+                                "Tahap 5 Konten: Radio ${knvjState.radioPreset.title} • Livery ${knvjState.liverySlot.label}\n" +
+                                "Tahap 6 Extra: GFX ${knvjState.extraGfx.preset.label} • Handling ${knvjState.handlingVehicleModel.ifBlank { "elegy" }} (${knvjState.turboKitStage.label})",
                             fontFamily = TelemetryMono,
                             fontSize = 9.5.sp,
                             color = palette.textSecondary,
-                            lineHeight = 14.sp
+                            lineHeight = 14.5.sp
                         )
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onRequestStoragePermission,
                             colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("knvj_request_storage_btn")
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_request_storage_btn")
                         ) {
                             Text(if (st?.granted == true) "Kelola Izin" else "Minta Izin Penyimpanan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(onClick = { viewModel.knvj.refreshAll() }, shape = RoundedCornerShape(12.dp)) {
+                        OutlinedButton(
+                            onClick = { viewModel.knvj.refreshAll() },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_refresh_status_btn")
+                        ) {
                             Text("Segarkan Status", fontSize = 11.sp)
                         }
-                        OutlinedButton(onClick = { viewModel.knvj.clearStagingAll() }, shape = RoundedCornerShape(12.dp)) {
+                        OutlinedButton(
+                            onClick = { viewModel.knvj.clearStagingAll() },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_clear_staging_btn")
+                        ) {
                             Text("Kosongkan Staging", fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { viewModel.knvj.clearHistory() },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("knvj_clear_history_btn")
+                        ) {
+                            Text("Bersihkan Riwayat", fontSize = 11.sp)
                         }
                     }
                 }
             }
         }
         item {
-            LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.72f) {
+            KnvjTargetLayoutPanel(
+                knvj = state.knvj,
+                onRescanTarget = { viewModel.knvj.rescanGameTarget() },
+                onPickGameFolder = onPickGameFolder,
+                onResetAutoTarget = { viewModel.knvj.clearSafGameFolder() },
+                onBackupTargetFile = { fileInfo -> viewModel.knvj.backupTargetFile(fileInfo) }
+            )
+        }
+        item {
+            LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.90f) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Preferensi Engine & Tampilan", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Redirector Mod (belum tersedia)", fontSize = 12.5.sp, color = palette.textPrimary)
-                            Text("Membutuhkan engine RPF native pada tahap berikutnya.", fontSize = 10.sp, color = palette.textMuted)
+                            Text("Engine Bawaan Simple (${state.gameVersion.label})", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                            Text("Resolusi otomatis mods/update.rpf & update/update.rpf aktif tanpa perlu pilih update.rpf manual.", fontSize = 10.sp, color = palette.textMuted)
                         }
                         LiquidGlassToggle(checked = state.modsEnabled, onCheckedChange = {
                             viewModel.setModsEnabled(it)
-                            viewModel.showToast("Catatan: redirector mod native belum tersedia di Tahap 1")
+                            viewModel.showToast("Engine bawaan Simple (${state.gameVersion.label}) ${if (it) "aktif" else "nonaktif"}")
                         })
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -464,7 +498,7 @@ fun KnvjStageSettingsSection(
                         LiquidGlassToggle(checked = state.glassEnabled, onCheckedChange = { viewModel.setGlassEnabled(it) })
                     }
                     Text(
-                        "Batas aman staging: paket ≤ 512 MiB • entri ZIP ≤ 512 • Anti path-traversal aktif • Plugin .so ≤ 8 MiB (ARM64 ELF64).",
+                        "Batas aman staging: paket ≤ 512 MiB • entri ZIP ≤ 512 • Anti path-traversal aktif • Archives & obb/ dilindungi.",
                         fontFamily = TelemetryMono,
                         fontSize = 10.sp,
                         color = palette.textMuted,

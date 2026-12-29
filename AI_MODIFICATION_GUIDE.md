@@ -1,132 +1,115 @@
 # Simple Project — Panduan Modifikasi (Untuk AI & Developer)
 
-> **Catatan untuk AI Agent (OpenAI, Antigravity, Gemini, Claude, dsb.) maupun Developer:**  
-> File ini adalah instruksi resmi project **Simple Project v1.0** dengan **SIMP TRAINER v1.0**.  
-> **Baca seluruh file ini sebelum mengubah kode apa pun.**
+> **Catatan untuk AI Agent (Antigravity, Gemini, Claude, OpenAI, dsb.) maupun Developer:**  
+> File ini adalah instruksi resmi **Simple Project v1.0** dengan **SIMP TRAINER v1.0** & **KNVJ Mod Tahap 1–6**.  
+> Untuk menggabungkan project ini ke launcher GTA V asli, baca juga **`ANTIGRAVITY_MERGE_KIT.md`** dan **`INTEGRATION_GUIDE.md`**.
 
 ---
 
 ## 1. Identitas & Aturan Utama Project
 
-- **Nama Aplikasi (Launcher):** `Simple Project`
+- **Nama Aplikasi (Launcher):** `Simple Project` (judul di top bar Launcher: `Simple`)
 - **Nama Trainer Overlay:** `SIMP` / `SIMP TRAINER`
 - **Versi Saat Ini:** `1.0` (`versionCode = 1`, `versionName = "1.0"`)
 - **Orientasi Layar:** **Landscape** (`sensorLandscape` di `AndroidManifest.xml`). Jangan ubah menjadi portrait.
-- **Bahasa Desain:** **Pure iOS 27 Liquid Glass** — kaca gelap netral obsidian/graphite, rim spekular putih tipis, sudut membulat lembut, font **Inter** (`res/font/inter.ttf`).
-  - Hindari warna hijau/teal norak atau gradasi biru mencolok pada launcher.
-  - Jangan gunakan banner strip ala aplikasi referensi lama di dalam trainer (gunakan `IosGlassTrainerHeader`).
-- **Arsitektur Game Bridge:** Saat ini memakai `MockGameBridge` (tanpa `.so`, tanpa hook native, tanpa aset berhak cipta). `AndroidGameBridge` disiapkan sebagai stub untuk integrasi lanjutan.
+- **Dual Sistem Desain Struktural (`UiDesignStyle`):**
+  - **`IOS_GLASS` (`iOS 27 Liquid Glass`)**: kaca tembus pandang, blur, rim spekular, switch oval `46×27dp`, header `IosGlassTrainerHeader`, loading spinner 12-bilah klasik.
+  - **`PIXEL_ANDROID` (`Google Pixel Material You`)**: permukaan tonal adaptif, latar organik & dot-matrix, switch M3 Expressive `52×32dp` dengan ikon centang, slider tebal `10dp` dengan thumb vertikal, header `PixelAndroidTrainerHeader`, loading spektrum equalizer + lencana bergerigi + progress bar bergelombang.
+  - Tombol ganti gaya 1-ketuk tersedia di header Launcher (`launcher_style_toggle_pill`), header Trainer (`trainer_style_switch_btn`), dan kartu pratinjau animasi di `SettingsPanel`.
+- **Total Tema:** **20 tema** (termasuk 4 tema resmi Google Pixel: `PIXEL_BAY`, `PIXEL_HAZEL`, `PIXEL_BERRY`, `PIXEL_PORCELAIN`) + kustom warna font judul (`customTitleColorId`).
+- **Tipografi Lokal:** `res/font/inter.ttf`, `res/font/jetbrains_mono.ttf`, `res/font/plus_jakarta_sans.ttf`.
+- **Arsitektur Game Bridge:** Default memakai `MockGameBridge` untuk preview UI, dan sudah siap disambungkan ke launcher asli lewat `SimpleViewModel.bridgeProvider` & `SimpleViewModel.onRealLaunchRequested`.
+- **Catatan `update.rpf`:** Pembaruan `update.rpf` tetap harus memakai engine otomatis bawaan launcher asli (bukan manual KNVJ).
 
 ### Pembuat & Tautan Resmi (Jangan Dihapus/Diubah Tanpa Izin)
 - **Instagram:** https://www.instagram.com/hoffencaffein?knvt=MXRuZnl4MHllbGg4Yg==
 - **TikTok:** https://www.tiktok.com/@draccotech?_r=1&_t=ZS-9CbG1FUtQ5E
-- **Saluran WhatsApp (Tutorial GTA V, Mod, Mod Pack, Trainer):** https://whatsapp.com/channel/0029VbDb0SYAe5Vm8V03mj2L
+- **Saluran WhatsApp:** https://whatsapp.com/channel/0029VbDb0SYAe5Vm8V03mj2L
 - **Donasi (SociaBuzz):** https://sociabuzz.com/draccotech
 
 ---
 
 ## 2. ATURAN EMAS (STRICT NON-DESTRUCTIVE RULE)
 
-Saat pengguna meminta **penambahan fitur baru** atau **perbaikan spesifik**:
-
-1. **FOKUS 100% HANYA PADA FITUR YANG DIMINTA.**
-2. **JANGAN mengganggu, menghapus, merombak ulang, atau me-refactor bagian lain yang sudah berjalan.**
-3. **JANGAN mengubah tema global, warna, font, navigasi, tautan sosial media pembuat, atau orientasi landscape** kecuali pengguna secara eksplisit memintanya.
-4. Gunakan **edit bedah (surgical edits)** — ubah baris/fungsi yang memang perlu saja.
-5. Selalu pastikan seluruh panel & rail pada layar **landscape pendek (~360–420dp)** menggunakan `verticalScroll(rememberScrollState())` atau `LazyColumn` agar elemen bawah tidak terpotong.
-6. Pertahankan touch target minimal `48.dp` untuk kontrol interaktif dan `testTag` untuk tombol utama.
+1. Fokus hanya pada fitur atau perbaikan yang diminta.
+2. Jangan menghapus, merombak ulang, atau merusak fitur yang sudah stabil.
+3. Pertahankan kedua gaya (`IOS_GLASS` & `PIXEL_ANDROID`), orientasi `sensorLandscape`, dan tautan pembuat.
+4. Pastikan semua panel pada layar landscape pendek (~360–420dp) mendukung `verticalScroll` atau `LazyColumn`.
+5. Pertahankan touch target minimal `48.dp` dan `Modifier.testTag(...)` pada tombol utama.
 
 ---
 
-## 3. Peta Struktur Kode
+## 3. Peta Struktur Kode Terverifikasi
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt                  # Entry point, Photo Picker Launcher & Trainer, stage switcher
+├── MainActivity.kt                  # Entry point, Photo Picker, LaunchLoadingOverlay, overlay SIMP TRAINER
 ├── bridge/
 │   ├── GameBridge.kt                # Interface komunikasi ke game/engine
-│   ├── MockGameBridge.kt            # Implementasi simulasi lokal (SP-only guard, state)
-│   └── AndroidGameBridge.kt         # Stub dokumentasi untuk Binder / JNI real
+│   ├── MockGameBridge.kt            # Simulasi lokal (SP-only guard)
+│   └── AndroidGameBridge.kt         # Stub dokumentasi Binder / JNI real
 ├── data/
-│   ├── MenuCatalog.kt               # Daftar menu & perintah trainer SIMP
-│   ├── AuxiliaryData.kt             # Data plugin SHV, preset grafis, sample release.json
-│   ├── SimplePrefs.kt               # Penyimpanan preferensi (tema, wallpaper, warna toggle, dll.)
-│   └── TrainerLocale.kt             # Lokalisasi bahasa (ID / EN / dll.)
-├── ui/
-│   ├── theme/
-│   │   ├── Color.kt                 # Palet warna, preset wallpaper trainer, swatch toggle & aksen
-│   │   ├── Theme.kt                 # SimpleTheme, LiquidGlassConfig (termasuk toggleActiveColor)
-│   │   ├── Type.kt                  # Font Inter (DisplaySans) & TelemetryMono
-│   │   └── LiquidGlass.kt           # Komponen kaca inti: LiquidGlassPanel, Toggle, Slider, Backdrop
-│   ├── state/
-│   │   └── SimpleViewModel.kt       # StateFlow utama (SimpleUiState) & aksi UI/launcher/trainer
-│   ├── components/
-│   │   ├── TrainerWindow.kt         # Jendela floating SIMP TRAINER + IosGlassTrainerHeader + HudMonitorView
-│   │   ├── MenuItemRow.kt           # Baris menu seragam iOS 27 (tanpa badge huruf A/B/C/P)
-│   │   ├── TelemetryCapsule.kt      # Monitor HUD mengambang (Jam Real-Time, FPS, Suhu HP °C, RAM)
-│   │   ├── SpeedometerHud.kt        # Modul speedometer terpisah (mudah diganti desain kustom)
-│   │   ├── CreatorSocials.kt        # Tautan sosial media pembuat + ikon brand selaras
-│   │   └── OnboardingOverlay.kt     # Overlay izin overlay (simulasi)
-│   └── screens/
-│       ├── LauncherShell.kt         # Kerangka utama launcher landscape + hero card + PLAY/LAUNCH
-│       ├── LauncherPages.kt         # Tab Save Manager, Mods Manager, dan Launcher Settings (termasuk Tentang)
-│       ├── SettingsPanel.kt         # Panel Pengaturan (dipakai di Launcher & Trainer)
-│       └── LauncherAndSavesSheet.kt # Sheet cepat launcher & save manager
-app/src/main/res/
-├── drawable/
-│   ├── ic_simple_project_icon.png   # Ikon aplikasi Simple Project kustom (liquid glass)
-│   ├── ic_social_instagram.xml      # Ikon vektor asli Instagram
-│   ├── ic_social_whatsapp.xml       # Ikon vektor asli WhatsApp
-│   ├── ic_social_tiktok.xml         # Ikon vektor asli TikTok
-│   ├── ic_social_sociabuzz.xml      # Ikon vektor SociaBuzz
-│   ├── img_simp_car_hero.jpg        # Artwork mobil studio untuk hero banner
-│   └── img_simp_glass_banner.jpg    # Artwork kaca abstrak untuk wallpaper trainer preset
-├── font/inter.ttf                   # Font Google Inter lokal
-└── values/strings.xml               # app_name, brand_trainer, brand_version (VERSI 1.0)
+│   ├── AuxiliaryData.kt             # Data plugin SHV, preset grafis, tema tombol sentuh
+│   ├── DriftConfig.kt               # Konfigurasi Drift / Wheelie / 4x4
+│   ├── EnbCatalog.kt                # Katalog parameter ENB
+│   ├── MenuCatalog.kt               # Daftar menu & perintah SIMP TRAINER
+│   ├── NfsGaugeConfig.kt            # Konfigurasi & loader aset NFSgauge
+│   ├── NosConfig.kt                 # Konfigurasi NOS
+│   ├── SimplePrefs.kt               # Preferensi lokal (ui_design_style, tema, font judul, opacity/blur)
+│   ├── TrainerLocale.kt             # Lokalisasi ID / EN
+│   └── knvj/
+│       ├── KnvjBackupStore.kt
+│       ├── KnvjCarInstaller.kt
+│       ├── KnvjContentEngine.kt
+│       ├── KnvjExtraEngine.kt
+│       ├── KnvjMaintenanceEngine.kt
+│       └── KnvjStorage.kt
+└── ui/
+    ├── theme/
+    │   ├── Color.kt                 # UiDesignStyle, 20 tema, preset wallpaper, swatch warna judul/toggle/aksen
+    │   ├── Theme.kt                 # SimpleTheme & LiquidGlassConfig (isPixel)
+    │   ├── Type.kt                  # DisplaySans & TelemetryMono
+    │   └── LiquidGlass.kt           # Komponen adaptif iOS 27 Glass <-> Pixel Material You
+    ├── state/
+    │   ├── SimpleViewModel.kt       # State global + bridgeProvider + onRealLaunchRequested
+    │   └── KnvjState.kt             # State KNVJ Mod Tahap 1–6
+    ├── components/
+    │   ├── CreatorSocials.kt
+    │   ├── DriftHandlingView.kt
+    │   ├── LaunchLoadingOverlay.kt  # Spinner iOS 12-bilah & spektrum equalizer Pixel
+    │   ├── MenuItemRow.kt
+    │   ├── NosHud.kt
+    │   ├── OnboardingOverlay.kt
+    │   ├── SpeedometerHud.kt
+    │   ├── TelemetryCapsule.kt
+    │   └── TrainerWindow.kt         # Overlay SIMP TRAINER (IosGlassTrainerHeader & PixelAndroidTrainerHeader)
+    └── screens/
+        ├── EnbPanel.kt
+        ├── GameAndModsSheet.kt
+        ├── LauncherAndSavesSheet.kt
+        ├── LauncherPages.kt
+        ├── LauncherShell.kt
+        ├── SettingsPanel.kt         # Shared Launcher & Trainer settings + switcher animasi iOS/Pixel
+        └── knvj/
+            ├── KnvjStageOneViews.kt
+            ├── KnvjStageTwoViews.kt
+            ├── KnvjStageThreeViews.kt
+            ├── KnvjStageFourViews.kt
+            ├── KnvjStageFiveViews.kt
+            └── KnvjStageSixViews.kt
 ```
 
----
-
-## 4. Cara Memodifikasi UI dengan Benar
-
-- **Warna & Aksen:** Ubah atau tambahkan swatch di `ui/theme/Color.kt` (`GlassColorSwatches.toggleColors`, `accentColors`, atau `TrainerPalettes`). Hindari hardcode warna hijau/biru mencolok langsung di composable.
-- **Permukaan Kaca & Transparan Pure:** Selalu bungkus kartu/panel baru memakai `LiquidGlassPanel(...)`, tombol saklar memakai `LiquidGlassToggle(...)` (proporsi seragam `46×27dp`), dan slider memakai `LiquidGlassSlider(...)` dari `ui/theme/LiquidGlass.kt`. Mode `TrainerWallpaperPreset.TRANSPARENT` + slider opasitas sampai `8%` memberi efek kaca bening penuh.
-- **Header & Baris Trainer:** Jangan menambahkan kembali kotak huruf monogram `S` di header maupun badge huruf (`A/B/C/P`) di depan judul baris menu.
-- **Tipografi:** Gunakan `DisplaySans` (`Inter`) untuk judul/teks UI dan `TelemetryMono` untuk badge versi/angka/label teknis.
-- **Wallpaper Terpisah:** Launcher dan Trainer memiliki state wallpaper berbeda (`customWallpaper` vs `customTrainerWallpaper` dan preset masing-masing). Jangan menyatukan keduanya kembali.
-- **Ikon Sosial Media:** Gunakan drawable resmi yang sudah ada di `res/drawable/ic_social_*.xml` lewat `CreatorSocials.kt`. Semua wadah ikon harus tetap berukuran dan beradius seragam (iOS 27 squircle).
+### Resource Utama (`app/src/main/res/`)
+- `drawable/`: `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_n2o_icon.png`, `ic_simple_project_icon.png`, `ic_social_instagram.xml`, `ic_social_sociabuzz.xml`, `ic_social_tiktok.xml`, `ic_social_whatsapp.xml`, `img_simp_glass_banner.jpg`, `img_simple_mod_bay_1798499870374.jpg`
+- `font/`: `inter.ttf`, `jetbrains_mono.ttf`, `plus_jakarta_sans.ttf`
+- `values/`: `strings.xml`, `colors.xml`, `themes.xml`
 
 ---
 
-## 5. Cara Menambahkan Fitur Baru Tanpa Merusak Fitur Lama
+## 4. Checklist Sebelum Build
 
-### A. Mengubah Desain Speedometer (NFSgauge) / HUD Monitor
-- **Default OFF:** Monitor bar (`showTelemetry`) dan Speedometer (`showSpeedometer`) **wajib nonaktif secara default** dan hanya diaktifkan pengguna lewat menu **Trainer › HUD & Monitor** (`hud_ops`).
-- **Pure NFSgauge Tanpa Bingkai iOS:** `ui/components/SpeedometerHud.kt` merender 4 skin asli **NFSgauge v2.63.2** (`HP2`, `NFS 2015`, `Modern`, `Custom yahiba`) secara transparan murni tanpa kartu/glass iOS di belakangnya.
-- **Pemuatan File PNG Asli:** `data/NfsGaugeConfig.kt` (`NfsGaugeAssetLoader`) memuat file `NFSgauge_rc1.png`–`rc20.png` dari `<externalFilesDir>/NFSgauge/` dan `custom_*.png` dari `<externalFilesDir>/NFSgauge/custom_NFSgauge/` (tanpa izin penyimpanan luas). Bila file belum disalin, otomatis memakai Canvas bawaan yang setia dengan sprite sheet `daftar_gambar.png`.
-- **Suhu HP:** `SimpleViewModel.readBatteryTemperatureC()` membaca suhu baterai perangkat asli melalui `Intent.ACTION_BATTERY_CHANGED` (`BatteryManager.EXTRA_TEMPERATURE / 10f`) tanpa izin tambahan.
-
-### B. Menambah Item / Submenu Baru di `SIMP TRAINER`
-1. Tambahkan definisi menu/toggle/aksi di `data/MenuCatalog.kt`.
-2. Jika butuh perilaku baru saat dijalankan, tambahkan handler di `bridge/MockGameBridge.kt` (dan jaga guard SP-only untuk mode Online).
-3. Jika butuh state baru, tambahkan properti bertipe jelas dengan nilai default di `SimpleUiState` (`ui/state/SimpleViewModel.kt`) agar kode lama tidak perlu diubah.
-4. Simpan preferensi persisten di `data/SimplePrefs.kt` hanya jika memang diperlukan.
-
-### C. Menambah Bagian Baru di `Mods Manager` atau `Launcher`
-1. Tambahkan enum entry pada `ModsSection` atau `LauncherTab` di `ui/state/SimpleViewModel.kt`.
-2. Tambahkan cabang `when` baru di `ui/screens/LauncherPages.kt` menggunakan `LiquidGlassPanel` dan `verticalScroll(rememberScrollState())`.
-3. Jangan mengubah logika cabang lain yang sudah ada.
-
-### D. Menambah Link Sosial / Info Pembuat
-1. Ubah **hanya** daftar di `CreatorSocialLinks` (`ui/components/CreatorSocials.kt`) karena komponen ini dipakai bersama oleh halaman **Tentang** di Launcher maupun **Tentang Simple Project** di Trainer.
-
----
-
-## 6. Checklist Sebelum Selesai
-
-- [ ] Versi `Simple Project` dan `SIMP TRAINER` tetap sinkron (`1.0` kecuali diminta naik versi).
+- [ ] Versi `Simple Project` dan `SIMP TRAINER` sinkron (`1.0`).
 - [ ] Orientasi tetap `sensorLandscape`.
-- [ ] Tidak ada bagian UI bawah yang terpotong pada layar landscape kecil.
-- [ ] Tidak ada fitur lama atau tautan pembuat yang hilang/rusak.
-- [ ] Build Android (`./gradlew assembleDebug` / `compile_applet`) berhasil tanpa error.
-- [ ] Jangan memodifikasi `signingConfigs`, `namespace = "com.example"`, atau `debug.keystore`.
+- [ ] Kedua gaya (`IOS_GLASS` & `PIXEL_ANDROID`) dan warna font judul tetap konsisten di Launcher & Trainer.
+- [ ] `compile_applet` / `./gradlew assembleDebug` sukses tanpa error.
+- [ ] Jangan memodifikasi `signingConfigs`, `namespace`, atau `debug.keystore` di repo ini.

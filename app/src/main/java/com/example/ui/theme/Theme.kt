@@ -6,7 +6,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-
 import androidx.compose.ui.graphics.Color
 
 data class LiquidGlassConfig(
@@ -18,8 +17,11 @@ data class LiquidGlassConfig(
     val hapticsEnabled: Boolean = true,
     val showTelemetry: Boolean = true,
     val toggleActiveColor: Color = Color(0xFF30D158),
-    val glassEnabled: Boolean = true
-)
+    val glassEnabled: Boolean = true,
+    val designStyle: UiDesignStyle = UiDesignStyle.IOS_GLASS
+) {
+    val isPixel: Boolean get() = designStyle == UiDesignStyle.PIXEL_ANDROID
+}
 
 val LocalTrainerPalette = staticCompositionLocalOf { TrainerPalettes.IosGlass }
 val LocalGlassConfig = staticCompositionLocalOf { LiquidGlassConfig() }

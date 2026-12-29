@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,8 +70,10 @@ import com.example.ui.theme.DisplaySans
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassTile
 import com.example.ui.theme.LiquidGlassToggle
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalTrainerPalette
 import com.example.ui.theme.TelemetryMono
+import com.example.ui.theme.UiDesignStyle
 
 /**
  * Primary entry screen for Simple Project — a full-screen LANDSCAPE GTA V Launcher styled in heavy
@@ -85,27 +88,30 @@ fun LauncherShell(
     onPickBackgroundPhoto: () -> Unit,
     onPickTrainerWallpaper: () -> Unit,
     onPickKnvjFile: (com.example.data.knvj.KnvjPickPurpose) -> Unit = {},
+    onPickKnvjGameFolder: () -> Unit = {},
     onRequestKnvjStorage: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalTrainerPalette.current
+    val glass = LocalGlassConfig.current
+    val isPixel = glass.isPixel
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .testTag("launcher_shell")
     ) {
-        // Top Translucent iOS 27 Liquid Glass Landscape Launcher Header Bar
+        // Top Translucent iOS 27 Glass / Solid Google Pixel M3 Landscape Launcher Header Bar
         LiquidGlassPanel(
-            shape = RoundedCornerShape(20.dp),
-            alphaOverride = (state.glassOpacity * 0.90f).coerceIn(0.45f, 0.92f),
-            elevation = 10.dp,
+            shape = RoundedCornerShape(if (isPixel) 28.dp else 20.dp),
+            opacityScale = 0.94f,
+            elevation = if (isPixel) 4.dp else 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 0.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = if (isPixel) 6.dp else 4.dp, bottom = if (isPixel) 6.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Brand logo: SIMP + subtle Powered by Draccotech caption
@@ -116,18 +122,18 @@ fun LauncherShell(
                         .padding(end = 14.dp, top = 4.dp, bottom = 6.dp)
                 ) {
                     Text(
-                        text = "SIMP",
+                        text = "Simple",
                         fontFamily = DisplaySans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 19.sp,
-                        color = palette.textPrimary,
+                        color = palette.titleDisplay,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "Powered by Draccotech",
                         fontFamily = DisplaySans,
                         fontSize = 8.5.sp,
-                        color = palette.textMuted
+                        color = palette.titleSection.copy(alpha = 0.90f)
                     )
                 }
 
@@ -155,12 +161,38 @@ fun LauncherShell(
 
                 Spacer(Modifier.width(8.dp))
 
-                // Right side version indicator matching sample header: SIMP 3.1 • GTA V 1.61.1
+                // Quick 1-tap iOS Glass <-> Pixel Android style toggle + version indicator
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = if (isPixel) 0.dp else 4.dp)
                 ) {
+                    Surface(
+                        onClick = {
+                            val nextStyle = if (isPixel) UiDesignStyle.IOS_GLASS else UiDesignStyle.PIXEL_ANDROID
+                            viewModel.setUiDesignStyle(nextStyle)
+                        },
+                        color = if (isPixel) palette.accent.copy(alpha = 0.20f) else palette.glassElevated.copy(alpha = 0.55f),
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            width = 0.9.dp,
+                            color = if (isPixel) palette.accent.copy(alpha = 0.65f) else palette.glassBorderTop.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("launcher_style_toggle_pill")
+                    ) {
+                        Text(
+                            text = if (isPixel) "Pixel M3" else "iOS 27",
+                            fontFamily = TelemetryMono,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.titleDisplay,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
                     Surface(
                         onClick = {
                             val next = if (state.gameVersion == GameDataVersion.V1_61_1) GameDataVersion.V1_73_0 else GameDataVersion.V1_61_1
@@ -168,12 +200,14 @@ fun LauncherShell(
                         },
                         color = Color.Transparent,
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.testTag("version_toggle_pill")
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("version_toggle_pill")
                     ) {
                         Text(
-                            text = "SIMP 1.0   •   GTA V ${state.gameVersion.label}",
+                            text = "Simple 1.0 • ${state.gameVersion.label}",
                             fontFamily = DisplaySans,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -194,6 +228,7 @@ fun LauncherShell(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.32f)),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(38.dp)
                             .testTag("launcher_close_x")
                     ) {
@@ -226,6 +261,7 @@ fun LauncherShell(
                     state = state,
                     viewModel = viewModel,
                     onPickKnvjFile = onPickKnvjFile,
+                    onPickGameFolder = onPickKnvjGameFolder,
                     onRequestStoragePermission = onRequestKnvjStorage
                 )
                 LauncherTab.SETTINGS -> LauncherSettingsTab(
@@ -249,9 +285,44 @@ private fun LauncherTopTab(
     onClick: () -> Unit
 ) {
     val palette = LocalTrainerPalette.current
+    val glass = LocalGlassConfig.current
+    if (glass.isPixel) {
+        // Pure Google Pixel Material 3 Expressive pill tab indicator
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = if (selected) palette.accent else Color.Transparent,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag(testTag)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) palette.onAccent else palette.textSecondary,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = label,
+                    fontFamily = DisplaySans,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) palette.onAccent else palette.textSecondary,
+                    maxLines = 1
+                )
+            }
+        }
+        return
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp)
@@ -273,7 +344,7 @@ private fun LauncherTopTab(
                 fontFamily = DisplaySans,
                 fontSize = 13.5.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) palette.textPrimary else palette.textSecondary,
+                color = if (selected) palette.titleDisplay else palette.textSecondary,
                 maxLines = 1
             )
         }
@@ -356,7 +427,7 @@ private fun LauncherHomeTab(
                     LiquidGlassPanel(
                         shape = RoundedCornerShape(22.dp),
                         containerColor = palette.glassRail,
-                        alphaOverride = 0.85f,
+                        opacityScale = 0.92f,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -368,7 +439,7 @@ private fun LauncherHomeTab(
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = palette.accent
+                                color = palette.titleSection
                             )
                             state.launchLogs.forEach { log ->
                                 Text(log, fontFamily = TelemetryMono, fontSize = 10.5.sp, color = palette.success)
@@ -403,8 +474,8 @@ private fun LauncherHomeTab(
                     }
                     SummaryGlassTile(
                         label = "KNVJ Mod",
-                        value = "${state.knvj.stagedPackages.size} Paket Staging",
-                        sub = if (state.knvj.storage?.granted == true) "Izin penyimpanan aktif" else "Tahap 1 • Redirector belum tersedia",
+                        value = "${state.knvj.installedMods.size} Terpasang • ${state.knvj.backups.size} Cadangan",
+                        sub = if (state.knvj.targetReport.detected) "Target: ${state.knvj.targetReport.layout.label}" else "Staging: ${state.knvj.stagedPackages.size} • Tahap 1–6",
                         modifier = Modifier.weight(1f)
                     ) {
                         viewModel.setLauncherTab(LauncherTab.MODS)
@@ -424,7 +495,7 @@ private fun LauncherHeroCard(
     val palette = LocalTrainerPalette.current
     LiquidGlassPanel(
         shape = RoundedCornerShape(28.dp),
-        alphaOverride = (state.glassOpacity * 0.94f).coerceIn(0.45f, 0.94f),
+        opacityScale = 0.98f,
         highlighted = true,
         modifier = modifier
     ) {
@@ -434,9 +505,9 @@ private fun LauncherHeroCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.055f),
+                            palette.glassHighlight.copy(alpha = 0.06f),
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.14f)
+                            Color.Black.copy(alpha = if (palette.isDark) 0.14f else 0.03f)
                         )
                     )
                 )
@@ -445,16 +516,16 @@ private fun LauncherHeroCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    color = Color.White.copy(alpha = 0.10f),
+                    color = palette.glassElevated.copy(alpha = 0.50f),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f))
+                    border = BorderStroke(0.8.dp, palette.glassBorderTop.copy(alpha = 0.35f))
                 ) {
                     Text(
                         text = "SIMPLE PROJECT",
                         fontFamily = TelemetryMono,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary,
+                        color = palette.titleSection,
                         letterSpacing = 1.sp,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )
@@ -474,7 +545,7 @@ private fun LauncherHeroCard(
                     fontFamily = DisplaySans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 21.sp,
-                    color = palette.textPrimary,
+                    color = palette.titleDisplay,
                     letterSpacing = (-0.4).sp
                 )
                 Text(
@@ -486,6 +557,7 @@ private fun LauncherHeroCard(
                 )
             }
 
+            val isPixel = LocalGlassConfig.current.isPixel
             // Mode selector pills
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SessionMode.entries.forEach { mode ->
@@ -493,17 +565,25 @@ private fun LauncherHeroCard(
                     val tint = if (mode == SessionMode.ONLINE) palette.danger else palette.accent
                     Surface(
                         onClick = { viewModel.setSessionMode(mode) },
-                        color = if (active) tint.copy(alpha = 0.26f) else palette.glassElevated.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(if (active) 1.3.dp else 0.8.dp, if (active) tint else palette.glassBorderTop.copy(alpha = 0.24f)),
+                        color = when {
+                            isPixel && active -> tint.copy(alpha = 0.90f)
+                            isPixel -> palette.glassElevated.copy(alpha = 0.72f)
+                            active -> tint.copy(alpha = 0.26f)
+                            else -> palette.glassElevated.copy(alpha = 0.45f)
+                        },
+                        shape = if (isPixel) CircleShape else RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            if (active) 1.3.dp else 0.8.dp,
+                            if (active) tint else if (isPixel) palette.textMuted.copy(alpha = 0.22f) else palette.glassBorderTop.copy(alpha = 0.24f)
+                        ),
                         modifier = Modifier.testTag("mode_${mode.name.lowercase()}")
                     ) {
                         Text(
                             text = mode.labelId,
                             fontSize = 11.5.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) palette.textPrimary else palette.textSecondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            color = if (isPixel && active) palette.onAccent else if (active) palette.textPrimary else palette.textSecondary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -521,7 +601,7 @@ private fun LauncherHeroCard(
                         containerColor = palette.accent,
                         contentColor = palette.onAccent
                     ),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = if (isPixel) CircleShape else RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
@@ -539,8 +619,8 @@ private fun LauncherHeroCard(
                 }
                 OutlinedButton(
                     onClick = { viewModel.runBenchmarkMock() },
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, palette.glassBorderTop.copy(alpha = 0.4f)),
+                    shape = if (isPixel) CircleShape else RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, if (isPixel) palette.textMuted.copy(alpha = 0.35f) else palette.glassBorderTop.copy(alpha = 0.4f)),
                     modifier = Modifier.height(50.dp)
                 ) {
                     Icon(Icons.Rounded.Speed, null, tint = palette.accent, modifier = Modifier.size(18.dp))
@@ -562,7 +642,7 @@ private fun LauncherControlCard(
     val palette = LocalTrainerPalette.current
     LiquidGlassPanel(
         shape = RoundedCornerShape(28.dp),
-        alphaOverride = (state.glassOpacity * 0.9f).coerceIn(0.42f, 0.92f),
+        opacityScale = 0.95f,
         modifier = modifier
     ) {
         Column(
@@ -576,7 +656,7 @@ private fun LauncherControlCard(
                 fontFamily = TelemetryMono,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.accent,
+                color = palette.titleSection,
                 letterSpacing = 1.sp
             )
 
@@ -618,7 +698,7 @@ private fun LauncherControlCard(
                         text = "PEMETAAN VERSI DATA (${state.gameVersion.label})",
                         fontFamily = TelemetryMono,
                         fontSize = 9.5.sp,
-                        color = palette.accent,
+                        color = palette.titleSection,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -684,8 +764,8 @@ private fun SummaryGlassTile(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text(label, fontFamily = TelemetryMono, fontSize = 9.5.sp, color = palette.accent, fontWeight = FontWeight.Bold)
-            Text(value, fontFamily = DisplaySans, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, fontFamily = TelemetryMono, fontSize = 9.5.sp, color = palette.titleSection, fontWeight = FontWeight.Bold)
+            Text(value, fontFamily = DisplaySans, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, fontSize = 10.5.sp, color = palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

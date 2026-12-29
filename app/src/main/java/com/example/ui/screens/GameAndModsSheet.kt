@@ -79,9 +79,9 @@ fun GameGraphicsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, alphaOverride = 0.65f, elevation = 4.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, opacityScale = 0.86f, elevation = 4.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("PRESET GRAFIS — ${cli.presetName}", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                        Text("PRESET GRAFIS — ${cli.presetName}", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             AuxiliaryData.graphicsPresets.forEach { preset ->
                                 val selected = cli.presetName == preset
@@ -136,9 +136,9 @@ fun GameGraphicsSheet(
 
             // 14 Touch Button Themes matching Screenshot 4
             item {
-                LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, alphaOverride = 0.65f, elevation = 4.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, opacityScale = 0.86f, elevation = 4.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TEMA TOMBOL KONTROL SENTUH (14)", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                        Text("TEMA TOMBOL KONTROL SENTUH (14)", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                         // Preview bar matching Tembak / Jeda / Lari
                         Box(
                             modifier = Modifier
@@ -223,22 +223,22 @@ fun ModsPluginsSheet(
     val installed = state.plugins.count { it.installed }
     val active = state.plugins.count { it.active }
 
-    ModalShell("MODS & PLUGINS (SIMP SHV v1)", "Terpasang $installed/16 • Aktif $active/4 • ARM64 ELF64", onClose, "mods_close_button") {
+    ModalShell("MODS & PLUGINS (Simple SHV v1)", "Terpasang $installed/16 • Aktif $active/4 • ARM64 ELF64", onClose, "mods_close_button") {
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.62f, elevation = 2.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.84f, elevation = 2.dp) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("SIMP Horizon • Whitelist SHV Plugin Validator", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = palette.textPrimary)
+                        Text("Simple Project • Whitelist SHV Plugin Validator", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = palette.titleSection)
                         Text("Batas aman audit: ZIP ≤ 16 MiB • Ekspansi ≤ 32 MiB • ≤ 64 entri • .so ≤ 8 MiB • Tidak ada file .so asli dibundel.", fontSize = 11.sp, color = palette.textMuted)
                     }
                 }
             }
             items(state.plugins, key = { it.fileName }) { plugin ->
-                LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, alphaOverride = 0.62f, elevation = 3.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, opacityScale = 0.84f, elevation = 3.dp) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Extension, null, tint = if (plugin.active) palette.success else palette.accent, modifier = Modifier.size(20.dp))
@@ -310,7 +310,7 @@ fun UpdatesSheet(
                 }
             }
             items(state.updateFiles, key = { it.path }) { f ->
-                LiquidGlassPanel(shape = RoundedCornerShape(16.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                LiquidGlassPanel(shape = RoundedCornerShape(16.dp), containerColor = palette.glassElevated, opacityScale = 0.82f, elevation = 2.dp) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = palette.success, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
@@ -348,7 +348,7 @@ fun QuickAccessEditSheet(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.62f,
+                    opacityScale = 0.84f,
                     elevation = 2.dp,
                     modifier = Modifier.clickable { viewModel.toggleQuickAction(key) }
                 ) {
@@ -387,7 +387,7 @@ private fun ModalShell(
     ) {
         LiquidGlassPanel(
             shape = RoundedCornerShape(30.dp),
-            alphaOverride = 0.88f,
+            opacityScale = 0.96f,
             highlighted = true,
             modifier = Modifier.fillMaxSize()
         ) {
@@ -397,8 +397,8 @@ private fun ModalShell(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(title, fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.accent, letterSpacing = 1.sp)
-                        Text(subtitle, fontFamily = DisplaySans, fontSize = 12.sp, color = palette.textSecondary)
+                        Text(title, fontFamily = TelemetryMono, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, letterSpacing = 1.sp)
+                        Text(subtitle, fontFamily = DisplaySans, fontSize = 12.sp, color = palette.titleSection)
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag(closeTag)) {
                         Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary)

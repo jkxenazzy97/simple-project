@@ -3,6 +3,7 @@ package com.example.ui.state
 import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.BatteryManager
@@ -10,6 +11,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.bridge.CommandLogEntry
 import com.example.bridge.CommandResult
 import com.example.bridge.GameBridge
@@ -45,6 +50,8 @@ import com.example.data.UpdateFileItem
 import com.example.ui.theme.BackgroundPresetId
 import com.example.ui.theme.TrainerThemeId
 import com.example.ui.theme.TrainerWallpaperPreset
+import com.example.ui.theme.UiDesignStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,9 +74,12 @@ enum class LauncherTab {
 
 enum class ModsSection(val label: String) {
     KOLEKSI("Koleksi"),
+    KENDARAAN("Kendaraan"),
+    CADANGAN("Cadangan"),
     RADIO("Radio"),
     MESIN("Mesin"),
-    KONFLIK("Konflik"),
+    PERAWATAN("Perawatan"),
+    EXTRA("Extra"),
     RIWAYAT("Riwayat"),
     SETELAN("Setelan"),
     PLUGINS("Plugins")
@@ -90,6 +100,7 @@ enum class WorkspaceModal {
 
 data class SimpleUiState(
     val themeId: TrainerThemeId = TrainerThemeId.IOS_GLASS,
+    val uiDesignStyle: UiDesignStyle = UiDesignStyle.IOS_GLASS,
     val language: AppLanguage = AppLanguage.ID,
     val backgroundPreset: BackgroundPresetId = BackgroundPresetId.HOLD_NEUTRAL,
     val customBackground: ImageBitmap? = null,
@@ -97,8 +108,11 @@ data class SimpleUiState(
     val customTrainerWallpaper: ImageBitmap? = null,
     val toggleColorId: String = "ios_green",
     val customAccentId: String? = null,
+    val customTitleColorId: String? = null,
     val glassOpacity: Float = 0.58f,
+    val trainerOpacity: Float = 0.58f,
     val backgroundBlur: Float = 22f,
+    val trainerBlur: Float = 16f,
     val glassEnabled: Boolean = true,
     val specularIntensity: Float = 0.96f,
     val uiScale: Float = 1.0f,
@@ -159,6 +173,10 @@ data class SimpleUiState(
     val updateCheckResult: String? = null,
     val launchLogs: List<String> = emptyList(),
     val isLaunching: Boolean = false,
+    val launchProgress: Float = 0f,
+    val launchStepIndex: Int = 0,
+    val launchTotalSteps: Int = 7,
+    val launchCurrentLabel: String = "",
     val benchmarkSummary: String? = "Belum dijalankan • Ketuk Mulai Benchmark",
     val telemetryClock: String = "14:44:36",
     val telemetryFps: Int = 60,
@@ -173,21 +191,42 @@ data class SimpleUiState(
 )
 
 class SimpleViewModel(application: Application) : AndroidViewModel(application) {
+    companion object {
+        /**
+         * Hook integrasi launcher asli:
+         * Isi sebelum MainActivity dibuat untuk mengganti MockGameBridge
+         * dengan implementasi Binder/JNI nyata (mis. AndroidGameBridge).
+         */
+        @Volatile
+        var bridgeProvider: (() -> GameBridge)? = null
+
+        /**
+         * Hook opsional saat tombol PLAY / LAUNCH selesai atau siap membuka proses game asli.
+         * Mengembalikan true jika peluncuran ditangani launcher asli.
+         */
+        @Volatile
+        var onRealLaunchRequested: ((mode: SessionMode, version: GameDataVersion, trainerEnabled: Boolean) -> Boolean)? = null
+    }
+
     private val prefs = SimplePrefs(application.applicationContext)
     private val mockBridge = MockGameBridge()
-    private val bridge: GameBridge = mockBridge
+    private val bridge: GameBridge = bridgeProvider?.invoke() ?: mockBridge
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private val _uiState = MutableStateFlow(
         SimpleUiState(
             themeId = prefs.themeId,
+            uiDesignStyle = prefs.uiDesignStyle,
             language = prefs.language,
             backgroundPreset = prefs.backgroundPreset,
             trainerWallpaperPreset = prefs.trainerWallpaperPreset,
             toggleColorId = prefs.toggleColorId,
             customAccentId = prefs.customAccentId,
+            customTitleColorId = prefs.customTitleColorId,
             glassOpacity = prefs.glassOpacity,
+            trainerOpacity = prefs.trainerOpacity,
             backgroundBlur = prefs.backgroundBlur,
+            trainerBlur = prefs.trainerBlur,
             glassEnabled = prefs.glassEnabled,
             specularIntensity = prefs.specularIntensity,
             uiScale = prefs.uiScale,
@@ -277,10 +316,12 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<SimpleUiState> = _uiState.asStateFlow()
 
     private var logCounter = 1L
+    private var launchJob: Job? = null
 
     val knvj: KnvjController = KnvjController(
         app = application,
         scope = viewModelScope,
+        getGameVersion = { _uiState.value.gameVersion },
         getState = { _uiState.value.knvj },
         updateState = { transform -> _uiState.update { it.copy(knvj = transform(it.knvj)) } },
         onToast = { msg, isErr -> showToast(msg, isErr) }
@@ -288,12 +329,12 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         mockBridge.trainerEnabled = prefs.trainerEnabled
-        // Restore custom background URI if available
-        prefs.customBgUri?.let { uriStr ->
-            loadBackgroundUri(Uri.parse(uriStr), persist = false)
+        // Restore persisted custom background / trainer wallpaper if available
+        prefs.customBgUri?.let { saved ->
+            restoreWallpaper(saved, isTrainer = false)
         }
-        prefs.customTrainerWpUri?.let { uriStr ->
-            loadTrainerWallpaperUri(Uri.parse(uriStr), persist = false)
+        prefs.customTrainerWpUri?.let { saved ->
+            restoreWallpaper(saved, isTrainer = true)
         }
         reloadNfsGaugeAssets(silent = true)
         startTelemetryTicker()
@@ -354,36 +395,115 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(themeId = id) }
     }
 
+    fun setUiDesignStyle(style: UiDesignStyle) {
+        prefs.uiDesignStyle = style
+        _uiState.update { it.copy(uiDesignStyle = style) }
+        showToast(
+            if (style == UiDesignStyle.PIXEL_ANDROID) {
+                "Gaya Pixel Android (Material You) aktif"
+            } else {
+                "Gaya iOS 27 Liquid Glass aktif"
+            }
+        )
+    }
+
     fun setLanguage(lang: AppLanguage) {
         prefs.language = lang
         _uiState.update { it.copy(language = lang) }
     }
 
+    private fun launcherWallpaperFile(): File =
+        File(getApplication<Application>().filesDir, "launcher_custom_bg.png")
+
+    private fun trainerWallpaperFile(): File =
+        File(getApplication<Application>().filesDir, "trainer_custom_wp.png")
+
+    private fun decodeSampledBitmapFromStream(openStream: () -> java.io.InputStream?): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openStream()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        val maxEdge = 1920
+        var sample = 1
+        while (bounds.outWidth / sample > maxEdge || bounds.outHeight / sample > maxEdge) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return openStream()?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    private fun restoreWallpaper(savedPathOrUri: String, isTrainer: Boolean) {
+        viewModelScope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                val asFile = File(savedPathOrUri)
+                if (asFile.exists() && asFile.isFile) {
+                    runCatching { decodeSampledBitmapFromStream { asFile.inputStream() }?.asImageBitmap() }.getOrNull()
+                } else {
+                    val uri = runCatching { Uri.parse(savedPathOrUri) }.getOrNull() ?: return@withContext null
+                    val ctx = getApplication<Application>()
+                    val decoded = runCatching {
+                        decodeSampledBitmapFromStream { ctx.contentResolver.openInputStream(uri) }
+                    }.getOrNull() ?: return@withContext null
+                    val targetFile = if (isTrainer) trainerWallpaperFile() else launcherWallpaperFile()
+                    runCatching {
+                        FileOutputStream(targetFile).use { out ->
+                            decoded.compress(Bitmap.CompressFormat.PNG, 95, out)
+                        }
+                        if (isTrainer) prefs.customTrainerWpUri = targetFile.absolutePath
+                        else prefs.customBgUri = targetFile.absolutePath
+                    }
+                    decoded.asImageBitmap()
+                }
+            }
+            if (bitmap != null) {
+                _uiState.update {
+                    if (isTrainer) it.copy(customTrainerWallpaper = bitmap)
+                    else it.copy(customBackground = bitmap)
+                }
+            }
+        }
+    }
+
     fun setBackgroundPreset(preset: BackgroundPresetId) {
         prefs.backgroundPreset = preset
         prefs.customBgUri = null
+        viewModelScope.launch(Dispatchers.IO) { runCatching { launcherWallpaperFile().delete() } }
         _uiState.update { it.copy(backgroundPreset = preset, customBackground = null) }
     }
 
     fun loadBackgroundUri(uri: Uri, persist: Boolean = true) {
         viewModelScope.launch {
-            val bitmap = runCatching {
-                getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            val loaded = withContext(Dispatchers.IO) {
+                val ctx = getApplication<Application>()
+                val raw = runCatching {
+                    decodeSampledBitmapFromStream { ctx.contentResolver.openInputStream(uri) }
+                }.getOrNull() ?: return@withContext null
+                if (persist) {
+                    val outFile = launcherWallpaperFile()
+                    runCatching {
+                        FileOutputStream(outFile).use { out ->
+                            raw.compress(Bitmap.CompressFormat.PNG, 95, out)
+                        }
+                        prefs.customBgUri = outFile.absolutePath
+                    }.onFailure {
+                        prefs.customBgUri = uri.toString()
+                    }
                 }
-            }.getOrNull()
-            if (bitmap != null) {
-                if (persist) prefs.customBgUri = uri.toString()
-                _uiState.update { it.copy(customBackground = bitmap) }
-                if (persist) showToast("Latar kustom diterapkan")
+                raw.asImageBitmap()
+            }
+            if (loaded != null) {
+                _uiState.update { it.copy(customBackground = loaded) }
+                if (persist) showToast("Wallpaper Launcher diterapkan")
             } else if (persist) {
-                showToast("Gagal memuat gambar latar", isError = true)
+                showToast("Gagal memuat gambar latar Launcher", isError = true)
             }
         }
     }
 
     fun clearCustomBackground() {
         prefs.customBgUri = null
+        viewModelScope.launch(Dispatchers.IO) { runCatching { launcherWallpaperFile().delete() } }
         _uiState.update { it.copy(customBackground = null) }
         showToast("Wallpaper Launcher dikembalikan ke netral")
     }
@@ -391,20 +511,52 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     fun setTrainerWallpaperPreset(preset: TrainerWallpaperPreset) {
         prefs.trainerWallpaperPreset = preset
         prefs.customTrainerWpUri = null
-        _uiState.update { it.copy(trainerWallpaperPreset = preset, customTrainerWallpaper = null) }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { trainerWallpaperFile().delete() } }
+        val nextOpacity = if (preset == TrainerWallpaperPreset.TRANSPARENT) {
+            _uiState.value.trainerOpacity.coerceAtMost(0.20f)
+        } else {
+            _uiState.value.trainerOpacity.coerceAtLeast(0.24f)
+        }
+        prefs.trainerOpacity = nextOpacity
+        _uiState.update {
+            it.copy(
+                trainerWallpaperPreset = preset,
+                customTrainerWallpaper = null,
+                trainerOpacity = nextOpacity
+            )
+        }
     }
 
     fun loadTrainerWallpaperUri(uri: Uri, persist: Boolean = true) {
         viewModelScope.launch {
-            val bitmap = runCatching {
-                getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            val loaded = withContext(Dispatchers.IO) {
+                val ctx = getApplication<Application>()
+                val raw = runCatching {
+                    decodeSampledBitmapFromStream { ctx.contentResolver.openInputStream(uri) }
+                }.getOrNull() ?: return@withContext null
+                if (persist) {
+                    val outFile = trainerWallpaperFile()
+                    runCatching {
+                        FileOutputStream(outFile).use { out ->
+                            raw.compress(Bitmap.CompressFormat.PNG, 95, out)
+                        }
+                        prefs.customTrainerWpUri = outFile.absolutePath
+                    }.onFailure {
+                        prefs.customTrainerWpUri = uri.toString()
+                    }
                 }
-            }.getOrNull()
-            if (bitmap != null) {
-                if (persist) prefs.customTrainerWpUri = uri.toString()
-                _uiState.update { it.copy(customTrainerWallpaper = bitmap) }
-                if (persist) showToast("Wallpaper Trainer diterapkan")
+                raw.asImageBitmap()
+            }
+            if (loaded != null) {
+                val adjustedOpacity = _uiState.value.trainerOpacity.coerceAtLeast(0.45f)
+                prefs.trainerOpacity = adjustedOpacity
+                _uiState.update {
+                    it.copy(
+                        customTrainerWallpaper = loaded,
+                        trainerOpacity = adjustedOpacity
+                    )
+                }
+                if (persist) showToast("Wallpaper Trainer (SIMP) diterapkan")
             } else if (persist) {
                 showToast("Gagal memuat wallpaper trainer", isError = true)
             }
@@ -413,6 +565,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearTrainerWallpaper() {
         prefs.customTrainerWpUri = null
+        viewModelScope.launch(Dispatchers.IO) { runCatching { trainerWallpaperFile().delete() } }
         _uiState.update { it.copy(customTrainerWallpaper = null) }
         showToast("Wallpaper Trainer dikembalikan ke default")
     }
@@ -427,14 +580,33 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(customAccentId = id) }
     }
 
+    fun setCustomTitleColor(id: String?) {
+        prefs.customTitleColorId = id
+        _uiState.update { it.copy(customTitleColorId = id) }
+    }
+
     fun setGlassOpacity(v: Float) {
-        prefs.glassOpacity = v
-        _uiState.update { it.copy(glassOpacity = v) }
+        val clamped = v.coerceIn(0.05f, 0.95f)
+        prefs.glassOpacity = clamped
+        _uiState.update { it.copy(glassOpacity = clamped) }
+    }
+
+    fun setTrainerOpacity(v: Float) {
+        val clamped = v.coerceIn(0.04f, 0.95f)
+        prefs.trainerOpacity = clamped
+        _uiState.update { it.copy(trainerOpacity = clamped) }
     }
 
     fun setBackgroundBlur(v: Float) {
-        prefs.backgroundBlur = v
-        _uiState.update { it.copy(backgroundBlur = v) }
+        val clamped = v.coerceIn(0f, 34f)
+        prefs.backgroundBlur = clamped
+        _uiState.update { it.copy(backgroundBlur = clamped) }
+    }
+
+    fun setTrainerBlur(v: Float) {
+        val clamped = v.coerceIn(0f, 34f)
+        prefs.trainerBlur = clamped
+        _uiState.update { it.copy(trainerBlur = clamped) }
     }
 
     fun setSpecularIntensity(v: Float) {
@@ -1042,6 +1214,21 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         showToast("Hotkey Drift: ${hotkey.label}")
     }
 
+    fun setDriftVehicleModel(model: String) {
+        val clean = model.trim().lowercase(Locale.US).replace(Regex("[^a-z0-9_]+"), "_").trim('_')
+        if (clean.isEmpty()) {
+            showToast("Kode spawn kendaraan tidak valid", isError = true)
+            return
+        }
+        _uiState.update { it.copy(drift = it.drift.copy(activeVehicleModel = clean)) }
+        appendNosLog(
+            key = "sync_trainer_spawn",
+            cmd = "SET_ACTIVE_VEHICLE_MODEL($clean)",
+            reply = "OK synced_to=SIMP_TRAINER"
+        )
+        showToast("Spawn kendaraan '$clean' disinkronkan ke SIMP Trainer")
+    }
+
     fun onDriftHotkeyKeyCode(keyCode: Int) {
         val st = _uiState.value
         if (!st.isInGame || !st.trainerEnabled) return
@@ -1137,7 +1324,8 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     fun setGameVersion(version: GameDataVersion) {
         mockBridge.gameVersion = version
         _uiState.update { it.copy(gameVersion = version) }
-        showToast("Versi data: ${version.label} (${version.engineLib})")
+        knvj.refreshAll()
+        showToast("Versi data: ${version.label} (${version.engineLib}) • Engine auto-resolve diperbarui")
     }
 
     fun setTrainerEnabled(enabled: Boolean) {
@@ -1195,6 +1383,10 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     fun navigateBack(): Boolean {
         val state = _uiState.value
         return when {
+            state.confirmPendingItem != null -> {
+                _uiState.update { it.copy(confirmPendingItem = null) }
+                true
+            }
             state.selectedItem != null -> {
                 _uiState.update { it.copy(selectedItem = null) }
                 true
@@ -1474,43 +1666,79 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         showToast("Kembali ke Simple Project Launcher")
     }
 
+    fun cancelLaunch() {
+        launchJob?.cancel()
+        launchJob = null
+        _uiState.update {
+            it.copy(
+                isLaunching = false,
+                launchProgress = 0f,
+                launchStepIndex = 0,
+                launchCurrentLabel = ""
+            )
+        }
+        showToast("Peluncuran dibatalkan")
+    }
+
     fun runLaunchSimulation() {
         if (_uiState.value.isLaunching) return
         val ver = _uiState.value.gameVersion
         val mode = _uiState.value.sessionMode
         val args = _uiState.value.cliSettings.buildArgsPreview()
         val steps = listOf(
-            "1. LauncherActivity: menyusun CLI ($args)",
-            "2. GameVersionDetector: ${ver.label} -> ${ver.activityClass}",
-            "3. Pre-super: setenv GTAV_GAME_DIR & GTAV_USER_DIR (${if (mode == SessionMode.SANDBOX) "sandbox_userdata" else "userdata"})",
-            "4. EarlyHooks: load ${ver.engineLib} + native redirect layer",
-            "5. super.onCreate: ANativeActivity_onCreate (simulasi)",
-            "6. NativeInit: ${if (_uiState.value.trainerEnabled) "initSafe() + ${ver.trainerLib} siap" else "trainer OFF (helper only)"}",
-            "7. OverlayService: ${if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW else "SIMP TRAINER overlay terhubung"}"
+            "Menyusun argumen CLI peluncuran ($args)" to "1. LauncherActivity: menyusun CLI ($args)",
+            "Mendeteksi versi data ${ver.label}" to "2. GameVersionDetector: ${ver.label} -> ${ver.activityClass}",
+            "Menyiapkan direktori sesi (${if (mode == SessionMode.SANDBOX) "sandbox" else "story"})" to "3. Pre-super: setenv GTAV_GAME_DIR & GTAV_USER_DIR (${if (mode == SessionMode.SANDBOX) "sandbox_userdata" else "userdata"})",
+            "Memuat ${ver.engineLib} & layer redirect" to "4. EarlyHooks: load ${ver.engineLib} + native redirect layer",
+            "Menginisialisasi runtime grafis & shader" to "5. super.onCreate: ANativeActivity_onCreate (simulasi)",
+            "Menyiapkan modul SIMP Trainer" to "6. NativeInit: ${if (_uiState.value.trainerEnabled) "initSafe() + ${ver.trainerLib} siap" else "trainer OFF (helper only)"}",
+            "Menghubungkan overlay ke game" to "7. OverlayService: ${if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW else "SIMP TRAINER overlay terhubung"}"
         )
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLaunching = true, launchLogs = emptyList()) }
-            for (line in steps) {
-                delay(280)
-                _uiState.update { it.copy(launchLogs = it.launchLogs + line) }
+        launchJob?.cancel()
+        launchJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isLaunching = true,
+                    launchLogs = emptyList(),
+                    launchProgress = 0.04f,
+                    launchStepIndex = 0,
+                    launchTotalSteps = steps.size,
+                    launchCurrentLabel = steps.first().first
+                )
             }
-            delay(360)
+            steps.forEachIndexed { idx, (label, logLine) ->
+                _uiState.update {
+                    it.copy(
+                        launchStepIndex = idx + 1,
+                        launchCurrentLabel = label,
+                        launchProgress = ((idx + 1).toFloat() / steps.size.toFloat()).coerceIn(0f, 1f),
+                        launchLogs = it.launchLogs + logLine
+                    )
+                }
+                delay(520)
+            }
+            delay(380)
+            val handledByRealLauncher = onRealLaunchRequested?.invoke(mode, ver, _uiState.value.trainerEnabled) == true
             _uiState.update {
                 it.copy(
                     isLaunching = false,
-                    isInGame = true,
-                    isMinimized = !it.trainerEnabled,
+                    launchProgress = 1f,
+                    isInGame = if (handledByRealLauncher) it.isInGame else true,
+                    isMinimized = if (handledByRealLauncher) it.isMinimized else !it.trainerEnabled,
                     activeTab = RailTab.HOME,
                     submenuStack = emptyList(),
                     activeModal = WorkspaceModal.NONE
                 )
             }
-            showToast(
-                if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW
-                else if (_uiState.value.trainerEnabled) "Game berjalan • SIMP TRAINER aktif"
-                else "Game berjalan • Trainer SIMP nonaktif",
-                isError = mode == SessionMode.ONLINE
-            )
+            launchJob = null
+            if (!handledByRealLauncher) {
+                showToast(
+                    if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW
+                    else if (_uiState.value.trainerEnabled) "Game berjalan • SIMP TRAINER aktif"
+                    else "Game berjalan • Trainer SIMP nonaktif",
+                    isError = mode == SessionMode.ONLINE
+                )
+            }
         }
     }
 
@@ -1528,9 +1756,14 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
 
     fun resetAppPreferences() {
         prefs.resetAll()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { launcherWallpaperFile().delete() }
+            runCatching { trainerWallpaperFile().delete() }
+        }
         _uiState.update {
             it.copy(
                 themeId = TrainerThemeId.IOS_GLASS,
+                uiDesignStyle = UiDesignStyle.IOS_GLASS,
                 language = AppLanguage.ID,
                 backgroundPreset = BackgroundPresetId.HOLD_NEUTRAL,
                 customBackground = null,
@@ -1538,8 +1771,11 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
                 customTrainerWallpaper = null,
                 toggleColorId = "ios_green",
                 customAccentId = null,
+                customTitleColorId = null,
                 glassOpacity = 0.58f,
+                trainerOpacity = 0.58f,
                 backgroundBlur = 22f,
+                trainerBlur = 16f,
                 glassEnabled = true,
                 specularIntensity = 0.96f,
                 uiScale = 1.0f,

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +51,7 @@ import com.example.bridge.SessionMode
 import com.example.ui.state.SimpleUiState
 import com.example.ui.state.SimpleViewModel
 import com.example.ui.theme.DisplaySans
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassToggle
 import com.example.ui.theme.LocalTrainerPalette
@@ -76,7 +77,7 @@ fun LauncherAndSavesSheet(
     ) {
         LiquidGlassPanel(
             shape = RoundedCornerShape(30.dp),
-            alphaOverride = 0.88f,
+            opacityScale = 0.96f,
             highlighted = true,
             modifier = Modifier.fillMaxSize()
         ) {
@@ -86,8 +87,8 @@ fun LauncherAndSavesSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("HORIZON LAUNCHER & SAVE MANAGER", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.accent, letterSpacing = 1.sp)
-                        Text("SIMP 1.0 • GTA V ${state.gameVersion.label}", fontSize = 12.sp, color = palette.textSecondary)
+                        Text("SIMPLE LAUNCHER & SAVE MANAGER", fontFamily = TelemetryMono, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, letterSpacing = 1.sp)
+                        Text("Simple 1.0 • GTA V ${state.gameVersion.label}", fontSize = 12.sp, color = palette.titleSection)
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("launcher_close_button")) {
                         Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary)
@@ -101,9 +102,9 @@ fun LauncherAndSavesSheet(
                 ) {
                     // Mode & Launch card
                     item {
-                        LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, alphaOverride = 0.65f, elevation = 4.dp) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(22.dp), containerColor = palette.glassElevated, opacityScale = 0.86f, elevation = 4.dp) {
                             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("MODE PELUNCURAN", fontFamily = TelemetryMono, fontSize = 10.sp, color = palette.accent, fontWeight = FontWeight.Bold)
+                                Text("MODE PELUNCURAN", fontFamily = TelemetryMono, fontSize = 10.sp, color = palette.titleSection, fontWeight = FontWeight.Bold)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SessionMode.entries.forEach { mode ->
                                         val selected = state.sessionMode == mode
@@ -186,7 +187,8 @@ fun LauncherAndSavesSheet(
                                     onClick = { showBackup = false },
                                     color = if (!showBackup) palette.accent.copy(alpha = 0.25f) else Color.Transparent,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(0.8.dp, if (!showBackup) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f))
+                                    border = BorderStroke(0.8.dp, if (!showBackup) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f)),
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text("Simpanan  $saveCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
@@ -194,7 +196,8 @@ fun LauncherAndSavesSheet(
                                     onClick = { showBackup = true },
                                     color = if (showBackup) palette.accent.copy(alpha = 0.25f) else Color.Transparent,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(0.8.dp, if (showBackup) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f))
+                                    border = BorderStroke(0.8.dp, if (showBackup) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f)),
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text("Cadangan  $backupCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
@@ -213,7 +216,7 @@ fun LauncherAndSavesSheet(
 
                     val shownSaves = state.saves.filter { it.isBackup == showBackup }
                     items(shownSaves, key = { it.id }) { save ->
-                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.82f, elevation = 2.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -241,10 +244,9 @@ fun LauncherAndSavesSheet(
     }
 
     if (confirmResetSandbox) {
-        AlertDialog(
+        LiquidGlassDialog(
             onDismissRequest = { confirmResetSandbox = false },
-            containerColor = palette.glassElevated,
-            title = { Text("Reset Sandbox", fontFamily = DisplaySans, color = palette.textPrimary) },
+            title = { Text("Reset Sandbox", fontFamily = DisplaySans, fontWeight = FontWeight.Bold, color = palette.titleDisplay) },
             text = {
                 Text(
                     "Reset Sandbox save back to the original 100% template. Does not affect Story saves.",
@@ -261,7 +263,7 @@ fun LauncherAndSavesSheet(
                         viewModel.resetSandboxSaves()
                         confirmResetSandbox = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.warning, contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.warning, contentColor = Color(0xFF1A1200))
                 ) {
                     Text("Reset Sandbox", fontWeight = FontWeight.Bold)
                 }

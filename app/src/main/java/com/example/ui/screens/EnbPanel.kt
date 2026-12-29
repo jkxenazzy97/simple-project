@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +54,7 @@ import com.example.data.EnbGroup
 import com.example.ui.state.SimpleUiState
 import com.example.ui.state.SimpleViewModel
 import com.example.ui.theme.DisplaySans
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassSlider
 import com.example.ui.theme.LiquidGlassToggle
@@ -81,7 +82,7 @@ fun EnbPanelModal(
     ) {
         LiquidGlassPanel(
             shape = RoundedCornerShape(30.dp),
-            alphaOverride = 0.88f,
+            opacityScale = 0.96f,
             highlighted = true,
             modifier = Modifier.fillMaxSize()
         ) {
@@ -97,9 +98,9 @@ fun EnbPanelModal(
                         Text(
                             text = "ENB / VISUAL LANJUTAN",
                             fontFamily = TelemetryMono,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = palette.accent,
+                            color = palette.titleDisplay,
                             letterSpacing = 1.sp
                         )
                         Text(
@@ -197,7 +198,8 @@ fun EnbPanelModal(
                             onClick = { selectedGroup = group },
                             color = if (active) palette.accent else palette.glassElevated.copy(alpha = 0.5f),
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(0.8.dp, if (active) Color.White.copy(alpha = 0.6f) else palette.glassBorderTop.copy(alpha = 0.2f))
+                            border = BorderStroke(0.8.dp, if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.25f)),
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Text(
                                 text = group.title,
@@ -228,7 +230,7 @@ fun EnbPanelModal(
 
                     items(groupOptions, key = { it.key }) { opt ->
                         val idx = state.enbOptions[opt.key] ?: opt.defaultIndex
-                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.82f, elevation = 2.dp) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(opt.label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                                 Spacer(Modifier.height(6.dp))
@@ -238,7 +240,8 @@ fun EnbPanelModal(
                                             onClick = { viewModel.setEnbOption(opt.key, opt.command, i) },
                                             color = if (i == idx) palette.accent.copy(alpha = 0.28f) else palette.glassBase.copy(alpha = 0.5f),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(0.8.dp, if (i == idx) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f))
+                                            border = BorderStroke(0.8.dp, if (i == idx) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f)),
+                                            modifier = Modifier.minimumInteractiveComponentSize()
                                         ) {
                                             Text(lbl, fontSize = 11.sp, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                                         }
@@ -250,7 +253,7 @@ fun EnbPanelModal(
 
                     items(groupToggles, key = { it.key }) { tog ->
                         val checked = state.enbToggles[tog.key] ?: tog.defaultValue
-                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.82f, elevation = 2.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +267,7 @@ fun EnbPanelModal(
 
                     items(groupSliders, key = { it.key }) { sld ->
                         val current = state.sliderValues[sld.key] ?: sld.defaultValue
-                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(18.dp), containerColor = palette.glassElevated, opacityScale = 0.82f, elevation = 2.dp) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(sld.label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary)
@@ -284,10 +287,9 @@ fun EnbPanelModal(
     }
 
     if (showJsonDialog) {
-        AlertDialog(
+        LiquidGlassDialog(
             onDismissRequest = { showJsonDialog = false },
-            containerColor = palette.glassElevated,
-            title = { Text("Import / Export Preset ENB (JSON)", fontFamily = DisplaySans, color = palette.textPrimary) },
+            title = { Text("Import / Export Preset ENB (JSON)", fontFamily = DisplaySans, fontWeight = FontWeight.Bold, color = palette.titleDisplay) },
             text = {
                 OutlinedTextField(
                     value = jsonDraft,

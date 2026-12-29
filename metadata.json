@@ -1,6 +1,6 @@
 {
   "name": "Simple Project",
-  "description": "Simple Project — GTA V launcher UI with integrated SIM Trainer overlay crafted in iOS 27 Liquid Glass",
+  "description": "Simple Project — GTA V launcher UI with integrated SIMP Trainer overlay featuring iOS 27 Liquid Glass & Google Pixel Material You styles and dual launch loading screens",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

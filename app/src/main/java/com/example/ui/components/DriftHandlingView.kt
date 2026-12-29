@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import com.example.ui.theme.DisplaySans
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassSlider
 import com.example.ui.theme.LiquidGlassToggle
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalTrainerPalette
 import com.example.ui.theme.TelemetryMono
 
@@ -61,6 +63,7 @@ fun DriftHandlingView(
     viewModel: SimpleViewModel
 ) {
     val palette = LocalTrainerPalette.current
+    val cardAlpha = (LocalGlassConfig.current.opacity * 0.65f).coerceIn(0.03f, 0.58f)
     val cfg = state.drift
     val isOnline = state.sessionMode == SessionMode.ONLINE
 
@@ -82,9 +85,9 @@ fun DriftHandlingView(
                 Text(
                     text = "Drift / Wheelie / 4x4",
                     fontFamily = DisplaySans,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.titleDisplay,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -105,10 +108,10 @@ fun DriftHandlingView(
             }
             Surface(
                 onClick = { viewModel.resetDriftSettings() },
-                color = Color.White.copy(alpha = 0.09f),
+                color = palette.glassElevated.copy(alpha = 0.55f),
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
-                modifier = Modifier.testTag("drift_reset_button")
+                border = BorderStroke(0.7.dp, palette.glassBorderTop.copy(alpha = 0.35f)),
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("drift_reset_button")
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +134,7 @@ fun DriftHandlingView(
                     LiquidGlassPanel(
                         shape = RoundedCornerShape(16.dp),
                         containerColor = palette.danger.copy(alpha = 0.16f),
-                        alphaOverride = 0.36f,
+                        alphaOverride = cardAlpha,
                         elevation = 0.dp,
                         borderWidth = 0.8.dp,
                         modifier = Modifier.fillMaxWidth()
@@ -158,7 +161,7 @@ fun DriftHandlingView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    alphaOverride = cardAlpha,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -173,8 +176,8 @@ fun DriftHandlingView(
                             text = "MODE HANDLING",
                             fontFamily = TelemetryMono,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textMuted,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.titleSection,
                             letterSpacing = 0.9.sp
                         )
                         Row(
@@ -185,14 +188,15 @@ fun DriftHandlingView(
                                 val active = cfg.mode == m
                                 Surface(
                                     onClick = { viewModel.setHandlingMode(m) },
-                                    color = if (active) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.45f),
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(
                                         0.75.dp,
-                                        if (active) Color.White.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.14f)
+                                        if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.28f)
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .minimumInteractiveComponentSize()
                                         .testTag("drift_mode_${m.id}")
                                 ) {
                                     Text(
@@ -224,7 +228,7 @@ fun DriftHandlingView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    alphaOverride = cardAlpha,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -274,7 +278,7 @@ fun DriftHandlingView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    alphaOverride = cardAlpha,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -289,8 +293,8 @@ fun DriftHandlingView(
                             text = "SLIDER ${activeDisplayMode.label.uppercase()}" + if (cfg.mode == HandlingMode.OFF) " (PRATINJAU)" else "",
                             fontFamily = TelemetryMono,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textMuted,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.titleSection,
                             letterSpacing = 0.9.sp
                         )
                         when (activeDisplayMode) {
@@ -361,7 +365,7 @@ fun DriftHandlingView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    alphaOverride = cardAlpha,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -376,8 +380,8 @@ fun DriftHandlingView(
                             text = "HOTKEY ON/OFF (F1–F12)",
                             fontFamily = TelemetryMono,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textMuted,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.titleSection,
                             letterSpacing = 0.9.sp
                         )
                         FlowRow(
@@ -388,13 +392,13 @@ fun DriftHandlingView(
                                 val active = cfg.hotkey == hk
                                 Surface(
                                     onClick = { viewModel.setDriftHotkey(hk) },
-                                    color = if (active) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.45f),
                                     shape = RoundedCornerShape(8.dp),
                                     border = BorderStroke(
                                         0.75.dp,
-                                        if (active) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)
+                                        if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.28f)
                                     ),
-                                    modifier = Modifier.testTag("drift_hk_${hk.label}")
+                                    modifier = Modifier.minimumInteractiveComponentSize().testTag("drift_hk_${hk.label}")
                                 ) {
                                     Text(
                                         text = hk.label,
@@ -423,7 +427,7 @@ fun DriftHandlingView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    alphaOverride = cardAlpha,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -443,8 +447,8 @@ fun DriftHandlingView(
                                 text = "BACKUP & CHANDLINGDATA (${cfg.activeVehicleModel})",
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.titleSection,
                                 letterSpacing = 0.8.sp
                             )
                         }
@@ -464,7 +468,7 @@ fun DriftHandlingView(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(0.6.dp)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(palette.glassBorderBottom.copy(alpha = 0.40f))
                             )
                             preview.forEach { (field, value) ->
                                 Row(
@@ -518,8 +522,8 @@ private fun DriftSliderItem(
                 text = format.format(value),
                 fontFamily = TelemetryMono,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary
+                fontWeight = FontWeight.Bold,
+                color = palette.accent
             )
         }
         LiquidGlassSlider(

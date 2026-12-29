@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,11 +26,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -53,31 +57,27 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
-import com.example.R
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import com.example.R
 
 /**
- * Swappable background layer (kept neutral by default while the user decides on final artwork).
- * Supports both neutral preset atmospheres and a custom photo selected via Photo Picker.
+ * Swappable background layer supporting both neutral/curated preset atmospheres and custom photos.
  */
 @Composable
 fun LiquidBackgroundCanvas(
@@ -101,14 +101,13 @@ fun LiquidBackgroundCanvas(
                         if (effectiveBlur > 0.5f) Modifier.blur(effectiveBlur.dp) else Modifier
                     )
             )
-            // Gentle scrim for crisp contrast on any user photo
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colors = if (palette.isDark) {
-                                listOf(Color(0x55060810), Color(0x70070912), Color(0x8804050B))
+                                listOf(Color(0x50060810), Color(0x6B070912), Color(0x8204050B))
                             } else {
                                 listOf(Color(0x45EEF3FA), Color(0x55E2EAF6), Color(0x65DAE5F4))
                             }
@@ -118,78 +117,146 @@ fun LiquidBackgroundCanvas(
         } else {
             val (c0, c1, orbA, orbB, orbC) = when (preset) {
                 BackgroundPresetId.HOLD_NEUTRAL -> BackgroundStops(
-                    baseTop = if (palette.isDark) Color(0xFF07080A) else Color(0xFFF0F2F5),
-                    baseBottom = if (palette.isDark) Color(0xFF101217) else Color(0xFFE3E7ED),
-                    orbA = if (palette.isDark) Color(0xFFD1D5DB).copy(alpha = 0.14f) else Color(0xFFFFFFFF).copy(alpha = 0.65f),
-                    orbB = if (palette.isDark) Color(0xFF9CA3AF).copy(alpha = 0.10f) else Color(0xFFD6DCE6).copy(alpha = 0.50f),
-                    orbC = if (palette.isDark) Color(0xFF4B5563).copy(alpha = 0.12f) else Color(0xFFCBD5E1).copy(alpha = 0.38f)
+                    baseTop = palette.bannerTintEnd,
+                    baseBottom = palette.glassRail,
+                    orbA = palette.accent.copy(alpha = if (palette.isDark) 0.16f else 0.24f),
+                    orbB = palette.accentSecondary.copy(alpha = if (palette.isDark) 0.12f else 0.20f),
+                    orbC = palette.bannerTintStart.copy(alpha = if (palette.isDark) 0.28f else 0.45f)
                 )
                 BackgroundPresetId.OBSIDIAN_MESH -> BackgroundStops(
-                    baseTop = Color(0xFF040508),
-                    baseBottom = Color(0xFF0C0F16),
-                    orbA = Color(0xFF475569).copy(alpha = 0.28f),
-                    orbB = Color(0xFF1E293B).copy(alpha = 0.40f),
-                    orbC = Color(0xFFCBD5E1).copy(alpha = 0.12f)
+                    baseTop = Color(0xFF04060A),
+                    baseBottom = Color(0xFF0D111A),
+                    orbA = Color(0xFF38BDF8).copy(alpha = 0.20f),
+                    orbB = Color(0xFF1E293B).copy(alpha = 0.42f),
+                    orbC = Color(0xFFCBD5E1).copy(alpha = 0.14f)
                 )
                 BackgroundPresetId.COSMIC_PLUM -> BackgroundStops(
                     baseTop = Color(0xFF0B0716),
                     baseBottom = Color(0xFF16102A),
-                    orbA = Color(0xFFBF5AF2).copy(alpha = 0.26f),
-                    orbB = Color(0xFF0A84FF).copy(alpha = 0.20f),
-                    orbC = Color(0xFF5E5CE6).copy(alpha = 0.20f)
+                    orbA = Color(0xFFBF5AF2).copy(alpha = 0.28f),
+                    orbB = Color(0xFF0A84FF).copy(alpha = 0.22f),
+                    orbC = Color(0xFF5E5CE6).copy(alpha = 0.22f)
                 )
                 BackgroundPresetId.ABYSSAL_CYAN -> BackgroundStops(
                     baseTop = Color(0xFF040914),
                     baseBottom = Color(0xFF0A162B),
                     orbA = Color(0xFF0A84FF).copy(alpha = 0.28f),
-                    orbB = Color(0xFF5AC8FA).copy(alpha = 0.18f),
-                    orbC = Color(0xFF5E5CE6).copy(alpha = 0.20f)
+                    orbB = Color(0xFF5AC8FA).copy(alpha = 0.22f),
+                    orbC = Color(0xFF5E5CE6).copy(alpha = 0.22f)
                 )
                 BackgroundPresetId.STUDIO_SLATE -> BackgroundStops(
                     baseTop = Color(0xFF10131A),
                     baseBottom = Color(0xFF1B202C),
                     orbA = Color(0xFFE2E8F0).copy(alpha = 0.18f),
-                    orbB = Color(0xFF60A5FA).copy(alpha = 0.16f),
-                    orbC = Color(0xFF94A3B8).copy(alpha = 0.14f)
+                    orbB = Color(0xFF60A5FA).copy(alpha = 0.18f),
+                    orbC = Color(0xFF94A3B8).copy(alpha = 0.15f)
+                )
+                BackgroundPresetId.AURORA_TEAL -> BackgroundStops(
+                    baseTop = Color(0xFF041418),
+                    baseBottom = Color(0xFF0B2229),
+                    orbA = Color(0xFF2DD4BF).copy(alpha = 0.30f),
+                    orbB = Color(0xFF34D399).copy(alpha = 0.20f),
+                    orbC = Color(0xFF38BDF8).copy(alpha = 0.22f)
+                )
+                BackgroundPresetId.SUNSET_HORIZON -> BackgroundStops(
+                    baseTop = Color(0xFF1B0E0A),
+                    baseBottom = Color(0xFF29141C),
+                    orbA = Color(0xFFFF9F0A).copy(alpha = 0.28f),
+                    orbB = Color(0xFFFF4D6D).copy(alpha = 0.22f),
+                    orbC = Color(0xFFFBBF24).copy(alpha = 0.16f)
+                )
+                BackgroundPresetId.NEON_DUSK -> BackgroundStops(
+                    baseTop = Color(0xFF14071B),
+                    baseBottom = Color(0xFF091428),
+                    orbA = Color(0xFFFF377F).copy(alpha = 0.28f),
+                    orbB = Color(0xFF00E5FF).copy(alpha = 0.22f),
+                    orbC = Color(0xFF8B5CF6).copy(alpha = 0.22f)
                 )
             }
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(colors = listOf(c0, c1)))
-                    .then(
-                        if (effectiveBlur > 0.5f) Modifier.blur((effectiveBlur * 0.6f).dp) else Modifier
+            if (glass.isPixel) {
+                // Google Pixel Material You expressive tonal wallpaper backdrop
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    lerp(c0, palette.glassRail, 0.35f),
+                                    lerp(c1, palette.accent, if (palette.isDark) 0.08f else 0.12f)
+                                )
+                            )
+                        )
+                ) {
+                    val m = size.minDimension
+                    // Expressive Pixel organic pill & arc blocks
+                    drawRoundRect(
+                        color = orbA.copy(alpha = if (palette.isDark) 0.18f else 0.28f),
+                        topLeft = Offset(size.width * 0.62f, -m * 0.14f),
+                        size = Size(m * 0.78f, m * 0.78f),
+                        cornerRadius = CornerRadius(m * 0.39f, m * 0.39f)
                     )
-            ) {
-                // Soft ambient refraction spheres that make Liquid Glass visibly bend light
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(orbA, Color.Transparent),
-                        center = Offset(size.width * 0.18f, size.height * 0.22f),
-                        radius = size.minDimension * 0.72f
-                    ),
-                    radius = size.minDimension * 0.72f,
-                    center = Offset(size.width * 0.18f, size.height * 0.22f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(orbB, Color.Transparent),
-                        center = Offset(size.width * 0.86f, size.height * 0.28f),
-                        radius = size.minDimension * 0.65f
-                    ),
-                    radius = size.minDimension * 0.65f,
-                    center = Offset(size.width * 0.86f, size.height * 0.28f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(orbC, Color.Transparent),
-                        center = Offset(size.width * 0.58f, size.height * 0.86f),
-                        radius = size.minDimension * 0.78f
-                    ),
-                    radius = size.minDimension * 0.78f,
-                    center = Offset(size.width * 0.58f, size.height * 0.86f)
-                )
+                    drawCircle(
+                        color = orbB.copy(alpha = if (palette.isDark) 0.16f else 0.24f),
+                        radius = m * 0.42f,
+                        center = Offset(size.width * 0.08f, size.height * 0.88f)
+                    )
+                    drawCircle(
+                        color = palette.accent.copy(alpha = if (palette.isDark) 0.08f else 0.11f),
+                        radius = m * 0.56f,
+                        center = Offset(size.width * 0.86f, size.height * 0.78f),
+                        style = Stroke(width = m * 0.045f)
+                    )
+                    // Subtle Pixel tonal dot matrix accent
+                    val dotColor = palette.textMuted.copy(alpha = if (palette.isDark) 0.08f else 0.10f)
+                    val step = (m * 0.068f).coerceAtLeast(18f)
+                    var y = step * 0.8f
+                    while (y < size.height) {
+                        var x = step * 0.8f
+                        while (x < size.width) {
+                            drawCircle(color = dotColor, radius = 1.6f, center = Offset(x, y))
+                            x += step
+                        }
+                        y += step
+                    }
+                }
+            } else {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.linearGradient(colors = listOf(c0, c1)))
+                        .then(
+                            if (effectiveBlur > 0.5f) Modifier.blur((effectiveBlur * 0.6f).dp) else Modifier
+                        )
+                ) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(orbA, Color.Transparent),
+                            center = Offset(size.width * 0.18f, size.height * 0.22f),
+                            radius = size.minDimension * 0.72f
+                        ),
+                        radius = size.minDimension * 0.72f,
+                        center = Offset(size.width * 0.18f, size.height * 0.22f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(orbB, Color.Transparent),
+                            center = Offset(size.width * 0.86f, size.height * 0.28f),
+                            radius = size.minDimension * 0.65f
+                        ),
+                        radius = size.minDimension * 0.65f,
+                        center = Offset(size.width * 0.86f, size.height * 0.28f)
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(orbC, Color.Transparent),
+                            center = Offset(size.width * 0.58f, size.height * 0.86f),
+                            radius = size.minDimension * 0.78f
+                        ),
+                        radius = size.minDimension * 0.78f,
+                        center = Offset(size.width * 0.58f, size.height * 0.86f)
+                    )
+                }
             }
         }
     }
@@ -205,7 +272,8 @@ private data class BackgroundStops(
 
 /**
  * Heavy iOS 27 Liquid Glass surface container:
- * frosted translucent base + diagonal optical sheen + crisp specular rim highlight.
+ * - Responds accurately to user opacity (glass.opacity * opacityScale), blur/frost haze,
+ *   specular rim shine, and glassEnabled fallback toggle.
  */
 @Composable
 fun LiquidGlassPanel(
@@ -213,6 +281,7 @@ fun LiquidGlassPanel(
     shape: Shape = RoundedCornerShape(30.dp),
     containerColor: Color? = null,
     alphaOverride: Float? = null,
+    opacityScale: Float = 1.0f,
     elevation: Dp = 18.dp,
     borderWidth: Dp = 1.dp,
     highlighted: Boolean = false,
@@ -221,44 +290,92 @@ fun LiquidGlassPanel(
     val palette = LocalTrainerPalette.current
     val glass = LocalGlassConfig.current
     val baseColor = containerColor ?: palette.glassBase
-    val glassOn = glass.glassEnabled
-    val fillAlpha = if (glassOn) {
-        (alphaOverride ?: glass.opacity).coerceIn(0.28f, 0.96f)
-    } else {
-        (alphaOverride ?: glass.opacity).coerceAtLeast(0.90f).coerceAtMost(0.98f)
+
+    if (glass.isPixel) {
+        // Pure Google Pixel Material You / M3 Expressive tonal surface (zero specular glass glint)
+        val rawAlpha = alphaOverride ?: (glass.opacity * opacityScale)
+        val tonalColor = lerp(
+            start = baseColor,
+            stop = palette.accent,
+            fraction = if (highlighted) 0.10f else if (palette.isDark) 0.045f else 0.035f
+        )
+        val pixelAlpha = if (alphaOverride != null) {
+            alphaOverride.coerceIn(0.04f, 1.0f)
+        } else {
+            (0.90f + (rawAlpha - 0.5f) * 0.20f).coerceIn(0.76f, 0.99f)
+        }
+        val outlineColor = if (highlighted) {
+            palette.accent.copy(alpha = 0.72f)
+        } else {
+            palette.textMuted.copy(alpha = if (palette.isDark) 0.22f else 0.16f)
+        }
+
+        Box(
+            modifier = modifier
+                .shadow(
+                    elevation = if (pixelAlpha > 0.3f) (elevation * 0.35f).coerceAtMost(6.dp) else 0.dp,
+                    shape = shape,
+                    ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.30f else 0.10f),
+                    spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.30f else 0.10f)
+                )
+                .clip(shape)
+                .background(tonalColor.copy(alpha = pixelAlpha))
+                .border(
+                    width = if (highlighted) 1.5.dp else 0.85.dp,
+                    color = outlineColor,
+                    shape = shape
+                ),
+            content = content
+        )
+        return
     }
-    val specular = if (glassOn) glass.specularIntensity.coerceIn(0.2f, 1.0f) else 0.38f
+
+    val glassOn = glass.glassEnabled
+    val rawAlpha = alphaOverride ?: (glass.opacity * opacityScale)
+    val fillAlpha = if (glassOn) {
+        rawAlpha.coerceIn(0.03f, 0.96f)
+    } else {
+        (0.84f + rawAlpha * 0.14f).coerceIn(0.84f, 0.98f)
+    }
+    val specular = if (glassOn) glass.specularIntensity.coerceIn(0.15f, 1.0f) else 0.28f
+    val frostRatio = if (glassOn) (glass.blurRadiusDp / 34f).coerceIn(0f, 1f) else 0f
 
     val topGlow = palette.glassHighlight.copy(
-        alpha = (if (palette.isDark) 0.22f else 0.72f) * specular * (if (highlighted) 1.35f else 1f)
+        alpha = (if (palette.isDark) 0.26f else 0.76f) * specular * (if (highlighted) 1.35f else 1f)
     )
     val midSheen = baseColor.copy(alpha = fillAlpha)
-    val bottomTint = baseColor.copy(alpha = (fillAlpha + 0.08f).coerceAtMost(0.98f))
+    val midStopAlpha = (fillAlpha * (if (glassOn) 0.91f else 1f)).coerceIn(0.03f, 0.98f)
+    val bottomTint = baseColor.copy(
+        alpha = if (glassOn) (fillAlpha * 1.08f).coerceIn(0.03f, 0.96f) else (fillAlpha + 0.06f).coerceAtMost(0.98f)
+    )
+    val frostTintAlpha = if (glassOn) {
+        (if (palette.isDark) 0.02f + frostRatio * 0.10f else 0.08f + frostRatio * 0.22f)
+    } else 0f
 
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            if (highlighted) Color.White.copy(alpha = 0.72f * specular)
-            else palette.glassBorderTop.copy(alpha = (if (palette.isDark) 0.56f else 0.88f) * specular),
-            palette.glassHighlight.copy(alpha = 0.16f * specular),
-            if (highlighted) palette.accent.copy(alpha = 0.48f * specular)
-            else palette.glassBorderBottom.copy(alpha = 0.40f * specular)
+            if (highlighted) palette.glassHighlight.copy(alpha = 0.85f * specular)
+            else palette.glassBorderTop.copy(alpha = (if (palette.isDark) 0.62f else 0.90f) * specular),
+            palette.glassHighlight.copy(alpha = (0.20f + 0.12f * specular) * specular),
+            if (highlighted) palette.accent.copy(alpha = 0.56f * specular)
+            else palette.glassBorderBottom.copy(alpha = (0.48f * specular).coerceAtLeast(0.16f))
         )
     )
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = if (glassOn) elevation else elevation * 0.35f,
+                elevation = if (glassOn && fillAlpha > 0.16f) elevation else (elevation * 0.20f),
                 shape = shape,
-                ambientColor = if (highlighted) palette.accent.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.42f),
-                spotColor = if (highlighted) palette.accent.copy(alpha = 0.26f) else Color.Black.copy(alpha = 0.52f)
+                ambientColor = if (highlighted) palette.accent.copy(alpha = 0.22f) else Color.Black.copy(alpha = if (palette.isDark) 0.42f else 0.16f),
+                spotColor = if (highlighted) palette.accent.copy(alpha = 0.26f) else Color.Black.copy(alpha = if (palette.isDark) 0.52f else 0.20f)
             )
             .clip(shape)
             .background(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(
                         0f to midSheen,
-                        0.55f to baseColor.copy(alpha = (fillAlpha * (if (glassOn) 0.92f else 1f)).coerceIn(0.05f, 0.98f)),
+                        0.55f to baseColor.copy(alpha = midStopAlpha),
                         1f to bottomTint
                     )
                 )
@@ -266,12 +383,16 @@ fun LiquidGlassPanel(
             .drawWithContent {
                 drawContent()
                 if (glassOn) {
+                    // Internal frost haze driven directly by blurRadiusDp
+                    if (frostTintAlpha > 0.005f) {
+                        drawRect(color = palette.glassHighlight.copy(alpha = frostTintAlpha))
+                    }
                     // Upper curved optical specular reflection
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(topGlow.copy(alpha = topGlow.alpha * 0.55f), Color.Transparent),
+                            colors = listOf(topGlow.copy(alpha = topGlow.alpha * 0.58f), Color.Transparent),
                             startY = 0f,
-                            endY = size.height * 0.32f
+                            endY = size.height * 0.34f
                         )
                     )
                     // Diagonal caustic liquid refraction glint
@@ -279,7 +400,7 @@ fun LiquidGlassPanel(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                palette.glassHighlight.copy(alpha = (if (palette.isDark) 0.055f else 0.18f) * specular),
+                                palette.glassHighlight.copy(alpha = (if (palette.isDark) 0.09f else 0.24f) * specular),
                                 Color.Transparent
                             ),
                             start = Offset(0f, 0f),
@@ -312,6 +433,9 @@ fun LiquidGlassTile(
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val isPixel = glass.isPixel
+    val glassOn = glass.glassEnabled && !isPixel
+    val specular = if (glassOn) glass.specularIntensity.coerceIn(0.2f, 1.0f) else 0.30f
 
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.955f else 1f,
@@ -320,41 +444,56 @@ fun LiquidGlassTile(
     )
     val bgColor by animateColorAsState(
         targetValue = when {
+            isPixel && selected -> lerp(palette.glassElevated, palette.accent, 0.28f)
+            isPixel && containerColor != null -> containerColor
+            isPixel -> lerp(palette.glassElevated, palette.accent, if (palette.isDark) 0.04f else 0.03f)
             selected -> palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.22f)
             containerColor != null -> containerColor
-            else -> palette.glassElevated.copy(alpha = (glass.opacity * 0.82f).coerceIn(0.32f, 0.9f))
+            glassOn -> palette.glassElevated.copy(alpha = (glass.opacity * 0.82f).coerceIn(0.05f, 0.92f))
+            else -> palette.glassElevated.copy(alpha = 0.94f)
         },
         label = "tileBg"
     )
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            if (selected) palette.accent.copy(alpha = 0.9f)
-            else palette.glassHighlight.copy(alpha = (if (palette.isDark) 0.34f else 0.82f) * glass.specularIntensity),
-            palette.glassHighlight.copy(alpha = 0.08f),
-            if (selected) palette.accentSecondary.copy(alpha = 0.65f)
-            else palette.glassBorderBottom.copy(alpha = 0.4f)
+    val rimBrush = if (isPixel) {
+        val c = if (selected) palette.accent.copy(alpha = 0.85f)
+        else palette.textMuted.copy(alpha = if (palette.isDark) 0.20f else 0.14f)
+        Brush.linearGradient(colors = listOf(c, c))
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                if (selected) palette.accent.copy(alpha = 0.92f)
+                else palette.glassHighlight.copy(alpha = (if (palette.isDark) 0.42f else 0.88f) * specular),
+                palette.glassHighlight.copy(alpha = 0.12f * specular),
+                if (selected) palette.accentSecondary.copy(alpha = 0.68f)
+                else palette.glassBorderBottom.copy(alpha = 0.45f)
+            )
         )
-    )
+    }
+    val effectiveShape = if (isPixel && shape == RoundedCornerShape(22.dp)) RoundedCornerShape(24.dp) else shape
 
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .scale(scale)
-            .clip(shape)
+            .clip(effectiveShape)
             .background(bgColor)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        palette.glassHighlight.copy(alpha = if (palette.isDark) 0.13f else 0.50f),
-                        Color.Transparent,
-                        Color.Black.copy(alpha = if (palette.isDark) 0.14f else 0.03f)
+            .then(
+                if (glassOn) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                palette.glassHighlight.copy(alpha = (if (palette.isDark) 0.16f else 0.55f) * specular),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = if (palette.isDark) 0.14f else 0.04f)
+                            )
+                        )
                     )
-                )
+                } else Modifier
             )
             .border(
-                width = if (selected) 1.3.dp else 0.9.dp,
+                width = if (selected) (if (isPixel) 1.5.dp else 1.3.dp) else (if (isPixel) 0.75.dp else 0.9.dp),
                 brush = rimBrush,
-                shape = shape
+                shape = effectiveShape
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -379,12 +518,14 @@ fun LiquidGlassCapsule(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     alphaOverride: Float? = null,
+    opacityScale: Float = 1.0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     LiquidGlassPanel(
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
         alphaOverride = alphaOverride,
+        opacityScale = opacityScale,
         elevation = 14.dp,
         borderWidth = 1.dp,
         highlighted = highlighted,
@@ -393,7 +534,7 @@ fun LiquidGlassCapsule(
 }
 
 /**
- * Glossy iOS 27 Liquid Glass toggle switch.
+ * Glossy iOS 27 Liquid Glass toggle switch (high contrast on both Dark & Light glass themes).
  */
 @Composable
 fun LiquidGlassToggle(
@@ -406,6 +547,85 @@ fun LiquidGlassToggle(
     val palette = LocalTrainerPalette.current
     val glass = LocalGlassConfig.current
     val haptics = LocalHapticFeedback.current
+    if (glass.isPixel) {
+        // Authentic Material 3 Expressive Google Pixel Switch (52x32, outlined off, morphing thumb + icons)
+        val activeFill = glass.toggleActiveColor
+        val trackBg by animateColorAsState(
+            targetValue = if (checked) activeFill else palette.glassRail,
+            animationSpec = spring(stiffness = 480f),
+            label = "m3TrackBg"
+        )
+        val trackBorder by animateColorAsState(
+            targetValue = if (checked) Color.Transparent else palette.textMuted.copy(alpha = 0.72f),
+            animationSpec = spring(stiffness = 480f),
+            label = "m3TrackBorder"
+        )
+        val thumbSize by animateDpAsState(
+            targetValue = if (checked) 24.dp else 16.dp,
+            animationSpec = spring(dampingRatio = 0.65f, stiffness = 500f),
+            label = "m3ThumbSize"
+        )
+        val thumbX by animateDpAsState(
+            targetValue = if (checked) 24.dp else 8.dp,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 500f),
+            label = "m3ThumbX"
+        )
+        val thumbColor by animateColorAsState(
+            targetValue = if (checked) Color.White else palette.textMuted,
+            animationSpec = spring(stiffness = 480f),
+            label = "m3ThumbColor"
+        )
+
+        Box(
+            modifier = modifier
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+                .minimumInteractiveComponentSize()
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    if (glass.hapticsEnabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onCheckedChange(!checked)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(52.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(trackBg.copy(alpha = if (enabled) 1f else 0.38f))
+                    .then(
+                        if (!checked) Modifier.border(2.dp, trackBorder, RoundedCornerShape(50))
+                        else Modifier
+                    ),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = thumbX)
+                        .size(thumbSize)
+                        .clip(CircleShape)
+                        .background(thumbColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (checked) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = activeFill,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val trackColor by animateColorAsState(
         targetValue = if (checked) glass.toggleActiveColor else palette.glassElevated.copy(alpha = 0.72f),
         animationSpec = spring(stiffness = 480f),
@@ -416,6 +636,16 @@ fun LiquidGlassToggle(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "toggleThumb"
     )
+    val offTrackColor = if (palette.isDark) {
+        Color.White.copy(alpha = if (enabled) 0.18f else 0.08f)
+    } else {
+        Color.Black.copy(alpha = if (enabled) 0.16f else 0.07f)
+    }
+    val borderTop = if (palette.isDark) {
+        Color.White.copy(alpha = if (checked) 0.58f else 0.32f)
+    } else {
+        if (checked) palette.glassHighlight.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.20f)
+    }
 
     Box(
         modifier = modifier
@@ -440,14 +670,14 @@ fun LiquidGlassToggle(
                 .clip(RoundedCornerShape(50))
                 .background(
                     if (checked) trackColor.copy(alpha = if (enabled) 0.95f else 0.35f)
-                    else Color.White.copy(alpha = if (enabled) 0.16f else 0.08f)
+                    else offTrackColor
                 )
                 .border(
                     width = 0.85.dp,
                     brush = Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (checked) 0.55f else 0.30f),
-                            Color.White.copy(alpha = 0.08f)
+                            borderTop,
+                            palette.glassBorderBottom.copy(alpha = 0.25f)
                         )
                     ),
                     shape = RoundedCornerShape(50)
@@ -471,8 +701,9 @@ fun LiquidGlassToggle(
 }
 
 /**
- * Styled Liquid Glass slider matching iOS 27 controls.
+ * Styled slider adapting between sleek iOS 27 track/thumb and Material 3 Expressive Pixel thick bar + vertical pill handle.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiquidGlassSlider(
     value: Float,
@@ -484,6 +715,75 @@ fun LiquidGlassSlider(
     onValueChangeFinished: (() -> Unit)? = null
 ) {
     val palette = LocalTrainerPalette.current
+    val glass = LocalGlassConfig.current
+    if (glass.isPixel) {
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
+            enabled = enabled,
+            onValueChangeFinished = onValueChangeFinished,
+            modifier = modifier,
+            colors = SliderDefaults.colors(
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
+                inactiveTrackColor = palette.textMuted.copy(alpha = if (palette.isDark) 0.28f else 0.22f)
+            ),
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .width(5.dp)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.accent)
+                )
+            },
+            track = { sliderState ->
+                val rangeSpan = (sliderState.valueRange.endInclusive - sliderState.valueRange.start).coerceAtLeast(0.0001f)
+                val fraction = ((sliderState.value - sliderState.valueRange.start) / rangeSpan).coerceIn(0f, 1f)
+                val activeColor = palette.accent
+                val inactiveColor = palette.textMuted.copy(alpha = if (palette.isDark) 0.26f else 0.20f)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                ) {
+                    val trackH = 10.dp.toPx()
+                    val cy = size.height / 2f
+                    val gap = 6.dp.toPx()
+                    val thumbX = fraction * size.width
+                    // Active thick rounded bar
+                    val activeEnd = (thumbX - gap).coerceAtLeast(0f)
+                    if (activeEnd > 2f) {
+                        drawRoundRect(
+                            color = activeColor,
+                            topLeft = Offset(0f, cy - trackH / 2f),
+                            size = Size(activeEnd, trackH),
+                            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
+                        )
+                    }
+                    // Inactive thick rounded bar
+                    val inactiveStart = (thumbX + gap).coerceAtMost(size.width)
+                    if (size.width - inactiveStart > 2f) {
+                        drawRoundRect(
+                            color = inactiveColor,
+                            topLeft = Offset(inactiveStart, cy - trackH / 2f),
+                            size = Size(size.width - inactiveStart, trackH),
+                            cornerRadius = CornerRadius(trackH / 2f, trackH / 2f)
+                        )
+                        // M3 Expressive stop indicator dot at right end
+                        drawCircle(
+                            color = activeColor.copy(alpha = 0.72f),
+                            radius = 2.2.dp.toPx(),
+                            center = Offset(size.width - trackH / 2f, cy)
+                        )
+                    }
+                }
+            }
+        )
+        return
+    }
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -493,9 +793,13 @@ fun LiquidGlassSlider(
         onValueChangeFinished = onValueChangeFinished,
         modifier = modifier,
         colors = SliderDefaults.colors(
-            thumbColor = Color.White,
+            thumbColor = if (palette.isDark) Color.White else palette.accent,
             activeTrackColor = palette.accent,
-            inactiveTrackColor = palette.glassHighlight.copy(alpha = if (palette.isDark) 0.16f else 0.28f),
+            inactiveTrackColor = if (palette.isDark) {
+                palette.glassHighlight.copy(alpha = 0.18f)
+            } else {
+                palette.textMuted.copy(alpha = 0.24f)
+            },
             activeTickColor = palette.onAccent.copy(alpha = 0.5f),
             inactiveTickColor = palette.textMuted.copy(alpha = 0.4f)
         )
@@ -539,7 +843,6 @@ fun HeroCoastalBanner(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        // Subtle left-to-right obsidian frost scrim for crisp white Apple-style text legibility
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -553,7 +856,6 @@ fun HeroCoastalBanner(
                     )
                 )
         )
-        // Top specular liquid glass reflection lip
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -565,7 +867,6 @@ fun HeroCoastalBanner(
                 )
         )
 
-        // Brand title on left
         Column(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -622,7 +923,6 @@ fun HeroCoastalBanner(
             }
         }
 
-        // Top-right glass minimize & close orbs (48.dp touch target maintained!)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -667,6 +967,71 @@ fun HeroCoastalBanner(
                         tint = Color.White,
                         modifier = Modifier.size(17.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Unified iOS 27 Liquid Glass Dialog replacing flat Material AlertDialogs across Launcher & Trainer.
+ */
+@Composable
+fun LiquidGlassDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    icon: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable RowScope.() -> Unit)? = null
+) {
+    val palette = LocalTrainerPalette.current
+    val glass = LocalGlassConfig.current
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        LiquidGlassPanel(
+            shape = RoundedCornerShape(if (glass.isPixel) 28.dp else 26.dp),
+            containerColor = palette.glassElevated,
+            opacityScale = 1.0f,
+            alphaOverride = if (glass.isPixel) 0.98f else 0.92f,
+            elevation = if (glass.isPixel) 8.dp else 22.dp,
+            borderWidth = 1.dp,
+            modifier = modifier
+                .padding(horizontal = 20.dp)
+                .widthIn(min = 280.dp, max = 460.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (icon != null) {
+                        icon()
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        title()
+                    }
+                }
+                text()
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dismissButton != null) {
+                        dismissButton()
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    confirmButton()
                 }
             }
         }

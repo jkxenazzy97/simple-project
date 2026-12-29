@@ -142,7 +142,7 @@ object AuxiliaryData {
         TouchButtonTheme("default", "Default", Color(0xFF334155), Color(0xFF0B0E14)),
         TouchButtonTheme("transparan", "Transparan", Color(0x80FFFFFF), Color.Transparent, dashed = true),
         TouchButtonTheme("kontur", "Kontur", Color(0xFF0A84FF), Color(0xFF0C1524)),
-        TouchButtonTheme("horizon", "Horizon", Color(0xFF64D2FF), Color(0xFF0F1B2E)),
+        TouchButtonTheme("horizon", "Cobalt", Color(0xFF64D2FF), Color(0xFF0F1B2E)),
         TouchButtonTheme("arc", "Arc", Color(0xFF38BDF8), Color(0xFF0E1D34)),
         TouchButtonTheme("mono", "Mono", Color(0xFFCBD5E1), Color(0xFF18181B)),
         TouchButtonTheme("pulse", "Pulse", Color(0xFFFB7185), Color(0xFF36141A)),

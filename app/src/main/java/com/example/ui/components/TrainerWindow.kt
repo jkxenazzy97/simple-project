@@ -73,11 +73,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -121,9 +124,12 @@ import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassSlider
 import com.example.ui.theme.LiquidGlassTile
 import com.example.ui.theme.LiquidGlassToggle
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalTrainerPalette
 import com.example.ui.theme.TelemetryMono
 import com.example.ui.theme.TrainerWallpaperPreset
+import com.example.ui.theme.UiDesignStyle
+import androidx.compose.ui.graphics.lerp
 
 @Composable
 fun TrainerWindow(
@@ -136,96 +142,131 @@ fun TrainerWindow(
     onResizeDrag: (dxPx: Float, dyPx: Float) -> Unit = { _, _ -> }
 ) {
     val palette = LocalTrainerPalette.current
+    val outerGlass = LocalGlassConfig.current
     val useId = state.language == AppLanguage.ID
     val activeToggleCount = state.toggleStates.count { it.value }
     val latestResizeDrag = rememberUpdatedState(onResizeDrag)
 
     val isPureTransparent = state.customTrainerWallpaper == null && state.trainerWallpaperPreset == TrainerWallpaperPreset.TRANSPARENT
-    val effectiveAlpha = if (isPureTransparent) state.glassOpacity.coerceAtMost(0.18f) else state.glassOpacity
+    val effectiveAlpha = state.trainerOpacity.coerceIn(0.04f, 0.95f)
+    val hasWallpaperImage = state.customTrainerWallpaper != null || state.trainerWallpaperPreset == TrainerWallpaperPreset.CRYSTAL_ART
+    val panelShellAlpha = when {
+        !outerGlass.glassEnabled -> 0.94f
+        hasWallpaperImage -> (effectiveAlpha * 0.44f).coerceIn(0.03f, 0.46f)
+        isPureTransparent -> effectiveAlpha
+        else -> effectiveAlpha
+    }
+    val wpBlurDp = if (outerGlass.glassEnabled) (state.trainerBlur * 0.55f).coerceIn(0f, 18f) else 0f
 
-    LiquidGlassPanel(
-        modifier = modifier.testTag("trainer_window"),
-        shape = RoundedCornerShape(30.dp),
-        alphaOverride = effectiveAlpha,
-        elevation = if (isPureTransparent) 8.dp else 24.dp,
-        borderWidth = 0.9.dp
+    val isPixel = outerGlass.isPixel
+    CompositionLocalProvider(
+        LocalGlassConfig provides outerGlass.copy(
+            opacity = effectiveAlpha,
+            blurRadiusDp = state.trainerBlur
+        )
     ) {
-        // Optional independent Trainer Wallpaper layered softly inside the floating glass sheet
-        Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                state.customTrainerWallpaper != null -> {
-                    Image(
-                        bitmap = state.customTrainerWallpaper,
-                        contentDescription = "Trainer wallpaper",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(palette.glassRail.copy(alpha = 0.68f))
-                    )
-                }
-                state.trainerWallpaperPreset == TrainerWallpaperPreset.CRYSTAL_ART -> {
-                    val preview = if (LocalInspectionMode.current) painterResource(R.drawable.img_simp_glass_banner) else null
-                    AsyncImage(
-                        model = R.drawable.img_simp_glass_banner,
-                        contentDescription = "Trainer crystal glass wallpaper",
-                        placeholder = preview,
-                        error = preview,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(palette.glassRail.copy(alpha = 0.70f))
-                    )
-                }
-                state.trainerWallpaperPreset == TrainerWallpaperPreset.SILVER_MIST -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF262A33), Color(0xFF15171C), Color(0xFF1E2026))
+        LiquidGlassPanel(
+            modifier = modifier.testTag("trainer_window"),
+            shape = RoundedCornerShape(if (isPixel) 28.dp else 30.dp),
+            alphaOverride = panelShellAlpha,
+            elevation = if (effectiveAlpha < 0.25f && outerGlass.glassEnabled) 6.dp else if (isPixel) 8.dp else 22.dp,
+            borderWidth = 0.9.dp
+        ) {
+            // Dedicated Trainer Wallpaper layered strictly inside SIMP TRAINER and scaled by trainerOpacity + trainerBlur
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    state.customTrainerWallpaper != null -> {
+                        Image(
+                            bitmap = state.customTrainerWallpaper,
+                            contentDescription = "Trainer wallpaper",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (wpBlurDp > 0.5f) Modifier.blur(wpBlurDp.dp) else Modifier)
+                                .alpha((effectiveAlpha + 0.22f).coerceIn(0.10f, 0.96f))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.glassRail.copy(alpha = (effectiveAlpha * 0.40f).coerceIn(0.04f, 0.34f)))
+                        )
+                    }
+                    state.trainerWallpaperPreset == TrainerWallpaperPreset.CRYSTAL_ART -> {
+                        val preview = if (LocalInspectionMode.current) painterResource(R.drawable.img_simp_glass_banner) else null
+                        AsyncImage(
+                            model = R.drawable.img_simp_glass_banner,
+                            contentDescription = "Trainer crystal glass wallpaper",
+                            placeholder = preview,
+                            error = preview,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (wpBlurDp > 0.5f) Modifier.blur(wpBlurDp.dp) else Modifier)
+                                .alpha((effectiveAlpha + 0.20f).coerceIn(0.10f, 0.94f))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.glassRail.copy(alpha = (effectiveAlpha * 0.42f).coerceIn(0.04f, 0.36f)))
+                        )
+                    }
+                    state.trainerWallpaperPreset == TrainerWallpaperPreset.SILVER_MIST -> {
+                        val a1 = (effectiveAlpha * 0.88f).coerceIn(0.04f, 0.86f)
+                        val a2 = (effectiveAlpha * 0.82f).coerceIn(0.04f, 0.80f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (wpBlurDp > 0.5f) Modifier.blur(wpBlurDp.dp) else Modifier)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF262A33).copy(alpha = a1),
+                                            Color(0xFF15171C).copy(alpha = a2),
+                                            Color(0xFF1E2026).copy(alpha = a1)
+                                        )
+                                    )
                                 )
-                            )
-                    )
+                        )
+                    }
+                    state.trainerWallpaperPreset == TrainerWallpaperPreset.SMOKED_DARK -> {
+                        val a1 = (effectiveAlpha * 0.90f).coerceIn(0.04f, 0.88f)
+                        val a2 = (effectiveAlpha * 0.84f).coerceIn(0.04f, 0.82f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (wpBlurDp > 0.5f) Modifier.blur(wpBlurDp.dp) else Modifier)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF0A0B0E).copy(alpha = a1),
+                                            Color(0xFF101216).copy(alpha = a2)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                    else -> Unit
                 }
-                state.trainerWallpaperPreset == TrainerWallpaperPreset.SMOKED_DARK -> {
-                    Box(
+
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isCompactWidth = maxWidth < 430.dp
+                    val isShortHeight = maxHeight < 310.dp
+                    val railWidth = if (isCompactWidth) 52.dp else 68.dp
+
+                    Row(modifier = Modifier.fillMaxSize()) {
+                    // Left Vertical iOS 27 Liquid Glass Rail (adaptive width + scrollable on compact landscape!)
+                    Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .width(railWidth)
+                            .fillMaxHeight()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFF0A0B0E), Color(0xFF101216))
+                                    colors = listOf(
+                                        palette.glassRail.copy(alpha = (effectiveAlpha * 0.86f).coerceIn(0.04f, 0.86f)),
+                                        palette.glassRail.copy(alpha = (effectiveAlpha * 0.72f).coerceIn(0.03f, 0.80f))
+                                    )
                                 )
                             )
-                    )
-                }
-                else -> Unit // GLASS_NEUTRAL uses pure frosted LiquidGlassPanel transparency
-            }
-
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val isCompactWidth = maxWidth < 430.dp
-                val isShortHeight = maxHeight < 310.dp
-                val railWidth = if (isCompactWidth) 52.dp else 68.dp
-
-                Row(modifier = Modifier.fillMaxSize()) {
-                // Left Vertical iOS 27 Liquid Glass Rail (adaptive width + scrollable on compact landscape!)
-                Column(
-                    modifier = Modifier
-                        .width(railWidth)
-                        .fillMaxHeight()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    palette.glassRail.copy(alpha = if (isPureTransparent) 0.14f else (state.glassOpacity + 0.08f).coerceAtMost(0.88f)),
-                                    palette.glassRail.copy(alpha = if (isPureTransparent) 0.10f else (state.glassOpacity * 0.90f).coerceAtLeast(0.32f))
-                                )
-                            )
-                        )
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 10.dp, horizontal = if (isCompactWidth) 4.dp else 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -284,20 +325,33 @@ fun TrainerWindow(
                     .background(palette.glassHighlight.copy(alpha = if (palette.isDark) 0.14f else 0.35f))
             )
 
-            // Right main pane — pure iOS 27 Control Center floating sheet header (zero D4 banner clone!)
+            // Right main pane — switches cleanly between iOS 27 Glass header and Google Pixel M3 tonal header
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                IosGlassTrainerHeader(
-                    gameVersion = state.gameVersion.label,
-                    badgeText = when {
-                        !state.trainerEnabled -> "OFF"
-                        state.sessionMode == SessionMode.ONLINE -> "ONLINE (SP-ONLY)"
-                        state.sessionMode == SessionMode.SANDBOX -> "SANDBOX"
-                        else -> "STORY"
-                    },
-                    isDanger = state.sessionMode == SessionMode.ONLINE,
-                    onMinimize = { viewModel.setMinimized(true) },
-                    onClose = { viewModel.setMinimized(true) }
-                )
+                val badgeText = when {
+                    !state.trainerEnabled -> "OFF"
+                    state.sessionMode == SessionMode.ONLINE -> "ONLINE (SP-ONLY)"
+                    state.sessionMode == SessionMode.SANDBOX -> "SANDBOX"
+                    else -> "STORY"
+                }
+                val isDanger = state.sessionMode == SessionMode.ONLINE
+                if (isPixel) {
+                    PixelAndroidTrainerHeader(
+                        badgeText = badgeText,
+                        isDanger = isDanger,
+                        onSwitchToIos = { viewModel.setUiDesignStyle(UiDesignStyle.IOS_GLASS) },
+                        onMinimize = { viewModel.setMinimized(true) },
+                        onClose = { viewModel.setMinimized(true) }
+                    )
+                } else {
+                    IosGlassTrainerHeader(
+                        gameVersion = state.gameVersion.label,
+                        badgeText = badgeText,
+                        isDanger = isDanger,
+                        onSwitchToPixel = { viewModel.setUiDesignStyle(UiDesignStyle.PIXEL_ANDROID) },
+                        onMinimize = { viewModel.setMinimized(true) },
+                        onClose = { viewModel.setMinimized(true) }
+                    )
+                }
 
                 // Guard banners
                 if (state.sessionMode == SessionMode.ONLINE) {
@@ -410,7 +464,7 @@ fun TrainerWindow(
                         .padding(end = 9.dp, bottom = 9.dp)
                         .size(14.dp)
                 ) {
-                    val strokeColor = Color.White.copy(alpha = 0.42f)
+                    val strokeColor = palette.textMuted.copy(alpha = 0.58f)
                     val w = size.width
                     val h = size.height
                     drawLine(
@@ -431,6 +485,7 @@ fun TrainerWindow(
             }
         }
     }
+    }
 }
 
 /**
@@ -442,6 +497,7 @@ private fun IosGlassTrainerHeader(
     gameVersion: String,
     badgeText: String,
     isDanger: Boolean,
+    onSwitchToPixel: () -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -462,16 +518,16 @@ private fun IosGlassTrainerHeader(
                         text = "SIMP",
                         fontFamily = DisplaySans,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = palette.textPrimary,
+                        fontSize = 16.5.sp,
+                        color = palette.titleDisplay,
                         letterSpacing = 0.2.sp
                     )
                     Surface(
-                        color = if (isDanger) palette.danger.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f),
+                        color = if (isDanger) palette.danger.copy(alpha = 0.18f) else palette.glassElevated.copy(alpha = 0.45f),
                         shape = RoundedCornerShape(50),
                         border = BorderStroke(
                             0.65.dp,
-                            if (isDanger) palette.danger.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.20f)
+                            if (isDanger) palette.danger.copy(alpha = 0.50f) else palette.glassBorderTop.copy(alpha = 0.28f)
                         )
                     ) {
                         Text(
@@ -488,9 +544,26 @@ private fun IosGlassTrainerHeader(
                     text = "Simple Project v1.0  •  Powered by Draccotech",
                     fontFamily = DisplaySans,
                     fontSize = 10.sp,
-                    color = palette.textMuted,
+                    color = palette.titleSection.copy(alpha = 0.88f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                onClick = onSwitchToPixel,
+                shape = CircleShape,
+                color = palette.glassElevated.copy(alpha = 0.55f),
+                border = BorderStroke(0.75.dp, palette.glassBorderTop.copy(alpha = 0.35f)),
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("trainer_style_switch_btn")
+            ) {
+                Text(
+                    text = "iOS 27",
+                    fontFamily = TelemetryMono,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.accent,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                 )
             }
 
@@ -499,8 +572,8 @@ private fun IosGlassTrainerHeader(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.09f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape),
+                        .background(palette.glassElevated.copy(alpha = 0.55f))
+                        .border(0.75.dp, palette.glassBorderTop.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Remove, "Minimize", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
@@ -511,8 +584,8 @@ private fun IosGlassTrainerHeader(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.09f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape),
+                        .background(palette.glassElevated.copy(alpha = 0.55f))
+                        .border(0.75.dp, palette.glassBorderTop.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary, modifier = Modifier.size(15.dp))
@@ -523,7 +596,112 @@ private fun IosGlassTrainerHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.6.dp)
-                .background(Color.White.copy(alpha = 0.10f))
+                .background(palette.glassBorderBottom.copy(alpha = 0.35f))
+        )
+    }
+}
+
+/**
+ * Pure Google Pixel Material You / M3 Expressive Trainer header with tonal icon buttons
+ * and 1-tap switcher back to iOS 27 Liquid Glass.
+ */
+@Composable
+private fun PixelAndroidTrainerHeader(
+    badgeText: String,
+    isDanger: Boolean,
+    onSwitchToIos: () -> Unit,
+    onMinimize: () -> Unit,
+    onClose: () -> Unit
+) {
+    val palette = LocalTrainerPalette.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "SIMP",
+                        fontFamily = DisplaySans,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.5.sp,
+                        color = palette.titleDisplay,
+                        letterSpacing = (-0.2).sp
+                    )
+                    Surface(
+                        color = if (isDanger) palette.danger else palette.accent,
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontFamily = TelemetryMono,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDanger) Color.White else palette.onAccent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Simple Project • Material You",
+                    fontFamily = DisplaySans,
+                    fontSize = 10.sp,
+                    color = palette.titleSection,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                onClick = onSwitchToIos,
+                shape = CircleShape,
+                color = lerp(palette.glassElevated, palette.accent, 0.22f),
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("trainer_style_switch_btn")
+            ) {
+                Text(
+                    text = "Pixel M3",
+                    fontFamily = TelemetryMono,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.titleDisplay,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+
+            IconButton(onClick = onMinimize, modifier = Modifier.testTag("trainer_minimize_button")) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Remove, "Minimize", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                }
+            }
+            IconButton(onClick = onClose, modifier = Modifier.testTag("trainer_close_button")) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(palette.glassElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Close, "Close", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(palette.textMuted.copy(alpha = 0.14f))
         )
     }
 }
@@ -540,6 +718,65 @@ private fun RailButton(
     onClick: () -> Unit
 ) {
     val palette = LocalTrainerPalette.current
+    val isPixel = LocalGlassConfig.current.isPixel
+    if (isPixel) {
+        // Pure Material 3 NavigationRail capsule indicator behind the icon
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 4.dp)
+                .testTag(testTag)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(if (compact) 42.dp else 52.dp)
+                    .height(28.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) palette.accent else Color.Transparent),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = tintOverride ?: if (selected) palette.onAccent else palette.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+                if (badgeCount > 0 && !selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 6.dp, top = 2.dp)
+                            .size(13.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = badgeCount.coerceAtMost(9).toString(),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onAccent
+                        )
+                    }
+                }
+            }
+            if (!compact) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = label,
+                    fontSize = 8.5.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) palette.titleDisplay else palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        return
+    }
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier
@@ -547,11 +784,11 @@ private fun RailButton(
             .height(if (compact) 48.dp else 50.dp)
             .clip(shape)
             .background(
-                if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent
+                if (selected) palette.accent.copy(alpha = 0.22f) else Color.Transparent
             )
             .border(
-                width = if (selected) 0.8.dp else 0.dp,
-                color = if (selected) Color.White.copy(alpha = 0.34f) else Color.Transparent,
+                width = if (selected) 0.9.dp else 0.dp,
+                color = if (selected) palette.accent.copy(alpha = 0.65f) else Color.Transparent,
                 shape = shape
             )
             .clickable(onClick = onClick)
@@ -632,7 +869,7 @@ private fun HomeGridView(
                     fontFamily = DisplaySans,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
+                    color = palette.titleDisplay
                 )
                 Surface(
                     onClick = { viewModel.openModal(WorkspaceModal.QUICK_EDIT) },
@@ -746,7 +983,7 @@ private fun HomeGridView(
                 fontFamily = DisplaySans,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                color = palette.titleDisplay
             )
         }
 
@@ -780,6 +1017,18 @@ private fun HomeGridView(
                 ) {
                     rowItems.forEach { (submenuId, label, icon) ->
                         val isHudTile = submenuId == "hud_ops"
+                        val iconTint = when (submenuId) {
+                            "player_ops" -> palette.accent
+                            "vehicle_ops" -> palette.accentSecondary
+                            "teleport_ops" -> palette.titleSection
+                            "weapon_ops" -> palette.danger
+                            "weather_ops" -> palette.titleDisplay
+                            "time_ops" -> palette.warning
+                            "world_ops" -> palette.success
+                            "spooner_ops" -> palette.accentSecondary
+                            "misc_ops" -> palette.accent
+                            else -> if (isHudTile && hudActive) palette.accent else palette.titleDisplay
+                        }
                         LiquidGlassTile(
                             onClick = { viewModel.openSubmenu(submenuId) },
                             selected = isHudTile && hudActive,
@@ -797,7 +1046,7 @@ private fun HomeGridView(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = label,
-                                    tint = if (isHudTile && hudActive) palette.accent else palette.textPrimary,
+                                    tint = iconTint,
                                     modifier = Modifier.size(if (shortHeight) 18.dp else 20.dp)
                                 )
                                 Spacer(Modifier.height(if (shortHeight) 2.dp else 4.dp))
@@ -1004,7 +1253,7 @@ private fun HomeGridView(
                 fontFamily = TelemetryMono,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.accent,
+                color = palette.titleSection,
                 letterSpacing = 1.sp
             )
             Spacer(Modifier.height(6.dp))
@@ -1056,7 +1305,7 @@ private fun HomeGridView(
                         .clickable { viewModel.inspectItem(playersDisabledItem) },
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    opacityScale = 0.72f,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp
                 ) {
@@ -1155,8 +1404,8 @@ private fun SubmenuView(
                 text = breadcrumb,
                 fontFamily = TelemetryMono,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.accent,
+                fontWeight = FontWeight.Bold,
+                color = palette.titleSection,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -1359,7 +1608,7 @@ private fun HistoryView(state: SimpleUiState, strings: LocalizedStrings) {
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.62f,
+                    opacityScale = 0.78f,
                     elevation = 2.dp
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -1451,9 +1700,9 @@ private fun HudMonitorView(
             Text(
                 text = "HUD & Monitor",
                 fontFamily = DisplaySans,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.titleDisplay,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1522,7 +1771,7 @@ private fun HudMonitorView(
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    opacityScale = 0.74f,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -1542,16 +1791,16 @@ private fun HudMonitorView(
                                 text = "SETELAN NFSGAUGE",
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.textMuted,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.titleSection,
                                 letterSpacing = 0.9.sp
                             )
                             Surface(
                                 onClick = { viewModel.reloadNfsGaugeAssets(silent = false) },
-                                color = Color.White.copy(alpha = 0.10f),
+                                color = palette.glassElevated.copy(alpha = 0.55f),
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.24f)),
-                                modifier = Modifier.testTag("nfs_reload_png_button")
+                                border = BorderStroke(0.7.dp, palette.glassBorderTop.copy(alpha = 0.28f)),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("nfs_reload_png_button")
                             ) {
                                 Text(
                                     text = "Muat PNG",
@@ -1574,10 +1823,10 @@ private fun HudMonitorView(
                                 val active = g.skinId == skin
                                 Surface(
                                     onClick = { viewModel.setNfsSkin(skin) },
-                                    color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(0.75.dp, if (active) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)),
-                                    modifier = Modifier.weight(1f).testTag("nfs_skin_${skin.id}")
+                                    border = BorderStroke(0.75.dp, if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
+                                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("nfs_skin_${skin.id}")
                                 ) {
                                     Text(
                                         text = when (skin) {
@@ -1607,10 +1856,10 @@ private fun HudMonitorView(
                                 val active = g.speedUnit == unit
                                 Surface(
                                     onClick = { viewModel.setNfsSpeedUnit(unit) },
-                                    color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(0.75.dp, if (active) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)),
-                                    modifier = Modifier.weight(1f)
+                                    border = BorderStroke(0.75.dp, if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
+                                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = unit.label,
@@ -1639,10 +1888,10 @@ private fun HudMonitorView(
                                 val active = g.blinkerState == st
                                 Surface(
                                     onClick = { viewModel.setNfsBlinkerState(st) },
-                                    color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                    color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(0.75.dp, if (active) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)),
-                                    modifier = Modifier.weight(1f)
+                                    border = BorderStroke(0.75.dp, if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
+                                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = lbl,
@@ -1660,7 +1909,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Skala Ukuran", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${g.scalePercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${g.scalePercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = g.scalePercent.toFloat(),
@@ -1671,7 +1920,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Transparansi", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${g.transparencyPercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${g.transparencyPercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = g.transparencyPercent.toFloat(),
@@ -1682,7 +1931,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Kesehatan Mesin (Preview)", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${(g.engineHealth * 100).toInt()}%", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${(g.engineHealth * 100).toInt()}%", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = g.engineHealth,
@@ -1712,11 +1961,12 @@ private fun HudMonitorView(
                                         val isNear = kotlin.math.abs(g.posX - px) < 0.08f && kotlin.math.abs(g.posY - py) < 0.08f
                                         Surface(
                                             onClick = { viewModel.setNfsPosition(px, py) },
-                                            color = if (isNear) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                            color = if (isNear) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(0.75.dp, if (isNear) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)),
+                                            border = BorderStroke(0.75.dp, if (isNear) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .minimumInteractiveComponentSize()
                                                 .testTag("nfs_pos_${label.lowercase().replace(' ', '_')}")
                                         ) {
                                             Text(
@@ -1841,14 +2091,14 @@ private fun HudMonitorView(
                 }
                 val statusColor = when {
                     !n.enabled || !state.nfsGauge.inVehicle -> palette.textMuted
-                    n.isCooldown -> Color(0xFFFF453A)
+                    n.isCooldown -> palette.danger
                     n.isBoosting -> Color(0xFF00D4FF)
                     else -> palette.textSecondary
                 }
                 LiquidGlassPanel(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.glassElevated,
-                    alphaOverride = 0.36f,
+                    opacityScale = 0.74f,
                     elevation = 0.dp,
                     borderWidth = 0.75.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -1874,8 +2124,8 @@ private fun HudMonitorView(
                                     text = "SETELAN NOS (N2O)",
                                     fontFamily = TelemetryMono,
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textMuted,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.titleSection,
                                     letterSpacing = 0.9.sp
                                 )
                                 Text(
@@ -1890,10 +2140,10 @@ private fun HudMonitorView(
                             }
                             Surface(
                                 onClick = { viewModel.refillNosTank() },
-                                color = Color.White.copy(alpha = 0.10f),
+                                color = palette.glassElevated.copy(alpha = 0.55f),
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.24f)),
-                                modifier = Modifier.testTag("nos_refill_button")
+                                border = BorderStroke(0.7.dp, palette.glassBorderTop.copy(alpha = 0.28f)),
+                                modifier = Modifier.minimumInteractiveComponentSize().testTag("nos_refill_button")
                             ) {
                                 Text(
                                     text = "Isi Ulang",
@@ -1912,8 +2162,8 @@ private fun HudMonitorView(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.45f))
-                                .border(0.6.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                .background(palette.glassRail.copy(alpha = 0.55f))
+                                .border(0.6.dp, palette.glassBorderTop.copy(alpha = 0.25f), RoundedCornerShape(50))
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1939,11 +2189,11 @@ private fun HudMonitorView(
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(
-                                    if (n.isBoosting) Color(0x4400C8FF) else Color.White.copy(alpha = 0.08f)
+                                    if (n.isBoosting) Color(0x4400C8FF) else palette.glassBase.copy(alpha = 0.42f)
                                 )
                                 .border(
                                     width = 0.9.dp,
-                                    color = if (n.isBoosting) Color(0xFF00D4FF) else Color.White.copy(alpha = 0.24f),
+                                    color = if (n.isBoosting) Color(0xFF00D4FF) else palette.glassBorderTop.copy(alpha = 0.28f),
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 .pointerInput(Unit) {
@@ -1966,7 +2216,7 @@ private fun HudMonitorView(
                                 fontFamily = DisplaySans,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (n.isBoosting) Color(0xFF7DF0FF) else palette.textPrimary,
+                                color = if (n.isBoosting) Color(0xFF00B4FF) else palette.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1980,7 +2230,8 @@ private fun HudMonitorView(
                                     "${n.boostForcePercent}% (${String.format("%.1fx", n.effectiveTorqueMultiplier)})",
                                     fontFamily = TelemetryMono,
                                     fontSize = 11.sp,
-                                    color = palette.textPrimary
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.accent
                                 )
                             }
                             LiquidGlassSlider(
@@ -1992,7 +2243,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Ukuran Tangki", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${n.tankSize} L", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${n.tankSize} L", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = n.tankSize.toFloat(),
@@ -2003,7 +2254,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Skala Ikon N2O", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${n.scalePercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${n.scalePercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = n.scalePercent.toFloat(),
@@ -2014,7 +2265,7 @@ private fun HudMonitorView(
                         Column {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Transparansi Ikon", fontSize = 11.5.sp, color = palette.textSecondary)
-                                Text("${n.transparencyPercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.textPrimary)
+                                Text("${n.transparencyPercent}%", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
                             }
                             LiquidGlassSlider(
                                 value = n.transparencyPercent.toFloat(),
@@ -2045,11 +2296,12 @@ private fun HudMonitorView(
                                         val isNear = kotlin.math.abs(n.posX - px) < 0.08f && kotlin.math.abs(n.posY - py) < 0.08f
                                         Surface(
                                             onClick = { viewModel.setNosPosition(px, py) },
-                                            color = if (isNear) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                            color = if (isNear) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(0.75.dp, if (isNear) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)),
+                                            border = BorderStroke(0.75.dp, if (isNear) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .minimumInteractiveComponentSize()
                                                 .testTag("nos_pos_${label.lowercase().replace(' ', '_')}")
                                         ) {
                                             Text(
@@ -2163,7 +2415,7 @@ private fun HudToggleRow(
     LiquidGlassPanel(
         shape = RoundedCornerShape(16.dp),
         containerColor = palette.glassElevated,
-        alphaOverride = 0.36f,
+        opacityScale = 0.74f,
         elevation = 0.dp,
         borderWidth = 0.75.dp,
         modifier = Modifier.fillMaxWidth()
@@ -2212,7 +2464,7 @@ private fun NosGamepadConfigCard(
     LiquidGlassPanel(
         shape = RoundedCornerShape(16.dp),
         containerColor = palette.glassElevated,
-        alphaOverride = 0.36f,
+        opacityScale = 0.74f,
         elevation = 0.dp,
         borderWidth = 0.75.dp,
         modifier = Modifier.fillMaxWidth()
@@ -2232,16 +2484,16 @@ private fun NosGamepadConfigCard(
                     text = "COMBO GAMEPAD NOS",
                     fontFamily = TelemetryMono,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textMuted,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.titleSection,
                     letterSpacing = 0.9.sp
                 )
                 Surface(
-                    color = if (n.gamepadHeldNow) Color(0x3300D4FF) else Color.White.copy(alpha = 0.08f),
+                    color = if (n.gamepadHeldNow) Color(0x3300D4FF) else palette.glassBase.copy(alpha = 0.40f),
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(
                         0.7.dp,
-                        if (n.gamepadHeldNow) Color(0xFF00D4FF) else Color.White.copy(alpha = 0.20f)
+                        if (n.gamepadHeldNow) Color(0xFF00D4FF) else palette.glassBorderTop.copy(alpha = 0.25f)
                     )
                 ) {
                     Text(
@@ -2249,7 +2501,7 @@ private fun NosGamepadConfigCard(
                         fontFamily = TelemetryMono,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (n.gamepadHeldNow) Color(0xFF7DF0FF) else palette.textPrimary,
+                        color = if (n.gamepadHeldNow) Color(0xFF00A8E8) else palette.textPrimary,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
@@ -2274,14 +2526,15 @@ private fun NosGamepadConfigCard(
                         val active = n.padKey1 == k1 && n.padKey2 == k2
                         Surface(
                             onClick = { viewModel.setNosGamepadPreset(k1, k2) },
-                            color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                            color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(
                                 0.75.dp,
-                                if (active) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f)
+                                if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)
                             ),
                             modifier = Modifier
                                 .weight(1f)
+                                .minimumInteractiveComponentSize()
                                 .testTag("nos_pad_preset_${k1.controlId}_${k2.controlId}")
                         ) {
                             Text(
@@ -2309,12 +2562,13 @@ private fun NosGamepadConfigCard(
                     val active = n.padKey1 == btn
                     Surface(
                         onClick = { viewModel.setNosPadKey1(btn) },
-                        color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                        color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(
                             0.7.dp,
-                            if (active) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
-                        )
+                            if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)
+                        ),
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text(
                             text = btn.label,
@@ -2341,12 +2595,13 @@ private fun NosGamepadConfigCard(
                     val active = n.padKey2 == btn
                     Surface(
                         onClick = { viewModel.setNosPadKey2(btn) },
-                        color = if (active) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                        color = if (active) palette.accent.copy(alpha = 0.22f) else palette.glassBase.copy(alpha = 0.35f),
                         shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(
                             0.7.dp,
-                            if (active) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.14f)
-                        )
+                            if (active) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)
+                        ),
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text(
                             text = btn.label,

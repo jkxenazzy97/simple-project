@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.example.ui.theme.BackgroundPresetId
 import com.example.ui.theme.TrainerThemeId
+import com.example.ui.theme.UiDesignStyle
 
 class SimplePrefs(context: Context) {
     private val prefs: SharedPreferences =
@@ -14,6 +15,12 @@ class SimplePrefs(context: Context) {
             TrainerThemeId.valueOf(prefs.getString("theme_id_v2", TrainerThemeId.IOS_GLASS.name)!!)
         }.getOrDefault(TrainerThemeId.IOS_GLASS)
         set(value) = prefs.edit().putString("theme_id_v2", value.name).apply()
+
+    var uiDesignStyle: UiDesignStyle
+        get() = runCatching {
+            UiDesignStyle.valueOf(prefs.getString("ui_design_style", UiDesignStyle.IOS_GLASS.name)!!)
+        }.getOrDefault(UiDesignStyle.IOS_GLASS)
+        set(value) = prefs.edit().putString("ui_design_style", value.name).apply()
 
     var language: AppLanguage
         get() = runCatching {
@@ -51,13 +58,25 @@ class SimplePrefs(context: Context) {
         get() = prefs.getString("custom_accent_id", null)
         set(value) = prefs.edit().putString("custom_accent_id", value).apply()
 
+    var customTitleColorId: String?
+        get() = prefs.getString("custom_title_color_id", null)
+        set(value) = prefs.edit().putString("custom_title_color_id", value).apply()
+
     var glassOpacity: Float
         get() = prefs.getFloat("glass_opacity", 0.58f)
         set(value) = prefs.edit().putFloat("glass_opacity", value).apply()
 
+    var trainerOpacity: Float
+        get() = prefs.getFloat("trainer_opacity", 0.58f)
+        set(value) = prefs.edit().putFloat("trainer_opacity", value).apply()
+
     var backgroundBlur: Float
         get() = prefs.getFloat("bg_blur", 22f)
         set(value) = prefs.edit().putFloat("bg_blur", value).apply()
+
+    var trainerBlur: Float
+        get() = prefs.getFloat("trainer_blur", 16f)
+        set(value) = prefs.edit().putFloat("trainer_blur", value).apply()
 
     var glassEnabled: Boolean
         get() = prefs.getBoolean("glass_enabled", true)

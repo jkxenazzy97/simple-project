@@ -30,12 +30,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Monitor
@@ -52,7 +55,6 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,12 +83,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.example.data.knvj.KnvjPackageKind
 import com.example.data.knvj.KnvjPickPurpose
+import com.example.ui.screens.knvj.KnvjEngineSoundSection
+import com.example.ui.screens.knvj.KnvjExtraSection
+import com.example.ui.screens.knvj.KnvjMaintenanceSection
 import com.example.ui.screens.knvj.KnvjPackageInspectorDialog
+import com.example.ui.screens.knvj.KnvjRadioSection
+import com.example.ui.screens.knvj.KnvjRecoverySection
 import com.example.ui.screens.knvj.KnvjStageHistorySection
 import com.example.ui.screens.knvj.KnvjStageSettingsSection
 import com.example.ui.screens.knvj.KnvjStageStatusBanner
 import com.example.ui.screens.knvj.KnvjStagedPackageCard
 import com.example.ui.screens.knvj.KnvjStoragePermissionStrip
+import com.example.ui.screens.knvj.KnvjVehiclesSection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -104,6 +113,7 @@ import com.example.ui.state.ModsSection
 import com.example.ui.state.SimpleUiState
 import com.example.ui.state.SimpleViewModel
 import com.example.ui.theme.DisplaySans
+import com.example.ui.theme.LiquidGlassDialog
 import com.example.ui.theme.LiquidGlassPanel
 import com.example.ui.theme.LiquidGlassSlider
 import com.example.ui.theme.LiquidGlassToggle
@@ -134,7 +144,7 @@ fun SaveManagerTab(
         val previewPane: @Composable (Modifier) -> Unit = { mod ->
             LiquidGlassPanel(
                 shape = RoundedCornerShape(26.dp),
-                alphaOverride = (state.glassOpacity * 0.88f).coerceIn(0.4f, 0.9f),
+                opacityScale = 0.94f,
                 modifier = mod
             ) {
                 Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -153,8 +163,8 @@ fun SaveManagerTab(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Rounded.Save, null, tint = palette.accent, modifier = Modifier.size(42.dp))
-                            Text(selected.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, textAlign = TextAlign.Center)
-                            Text("${selected.fileName} • ${selected.folder}", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.accent)
+                            Text(selected.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, textAlign = TextAlign.Center)
+                            Text("${selected.fileName} • ${selected.folder}", fontFamily = TelemetryMono, fontSize = 11.sp, color = palette.titleSection)
                             Text("Progress ${selected.progressPct}% • ${selected.updatedAt}", fontSize = 12.sp, color = palette.textMuted)
                         }
                     }
@@ -198,7 +208,7 @@ fun SaveManagerTab(
                         LiquidGlassPanel(
                             shape = RoundedCornerShape(18.dp),
                             containerColor = palette.glassElevated,
-                            alphaOverride = if (active) 0.85f else 0.58f,
+                            opacityScale = if (active) 0.98f else 0.82f,
                             highlighted = active,
                             elevation = 3.dp,
                             modifier = Modifier.fillMaxWidth().clickable { viewModel.selectSave(save.id) }
@@ -285,10 +295,9 @@ fun SaveManagerTab(
     }
 
     if (confirmReset) {
-        AlertDialog(
+        LiquidGlassDialog(
             onDismissRequest = { confirmReset = false },
-            containerColor = palette.glassElevated,
-            title = { Text("Reset Sandbox 100%", color = palette.textPrimary, fontFamily = DisplaySans) },
+            title = { Text("Reset Sandbox 100%", color = palette.textPrimary, fontFamily = DisplaySans, fontWeight = FontWeight.Bold) },
             text = { Text("Reset Sandbox save back to the original 100% template. Does not affect Story saves.", color = palette.textSecondary, fontSize = 13.sp) },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Batal", color = palette.textSecondary) } },
             confirmButton = {
@@ -297,7 +306,7 @@ fun SaveManagerTab(
                         viewModel.resetSandboxSaves()
                         confirmReset = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.warning, contentColor = Color.Black)
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.warning, contentColor = Color(0xFF1A1200))
                 ) { Text("Reset Sandbox", fontWeight = FontWeight.Bold) }
             }
         )
@@ -307,12 +316,17 @@ fun SaveManagerTab(
 @Composable
 private fun SaveSubTab(label: String, active: Boolean, onClick: () -> Unit) {
     val palette = LocalTrainerPalette.current
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+    Column(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp)
+    ) {
         Text(
             text = label,
             fontSize = 13.5.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            color = if (active) palette.textPrimary else palette.textMuted
+            color = if (active) palette.titleDisplay else palette.textMuted
         )
         Spacer(Modifier.height(4.dp))
         Box(
@@ -326,13 +340,14 @@ private fun SaveSubTab(label: String, active: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Full-screen Mods Manager matching Screenshot 3 (with vertical rail, search, SIMP Horizon banner, and SHV Plugins).
+ * Full-screen KNVJ Mod Manager (vertical rail, search, Simple Mod Bay banner, and SHV Plugins).
  */
 @Composable
 fun ModsManagerTab(
     state: SimpleUiState,
     viewModel: SimpleViewModel,
     onPickKnvjFile: (KnvjPickPurpose) -> Unit = {},
+    onPickGameFolder: () -> Unit = {},
     onRequestStoragePermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -353,7 +368,7 @@ fun ModsManagerTab(
         // Top KNVJ Mod action bar in pure iOS 27 Liquid Glass
         LiquidGlassPanel(
             shape = RoundedCornerShape(20.dp),
-            alphaOverride = 0.72f,
+            opacityScale = 0.92f,
             elevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -361,7 +376,7 @@ fun ModsManagerTab(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("KNVJ Mod", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                Text("KNVJ Mod", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, modifier = Modifier.weight(1f))
                 Text(
                     text = "${knvj.stagedPackages.size} staging • $activePlugins aktif",
                     fontFamily = TelemetryMono,
@@ -390,7 +405,7 @@ fun ModsManagerTab(
             LiquidGlassPanel(
                 shape = RoundedCornerShape(22.dp),
                 containerColor = palette.glassRail,
-                alphaOverride = 0.80f,
+                opacityScale = 0.95f,
                 modifier = Modifier.width(72.dp).fillMaxHeight()
             ) {
                 Column(
@@ -405,9 +420,12 @@ fun ModsManagerTab(
                         val active = sec == state.modsSection
                         val icon = when (sec) {
                             ModsSection.KOLEKSI -> Icons.Rounded.GridView
+                            ModsSection.KENDARAAN -> Icons.Rounded.DirectionsCar
+                            ModsSection.CADANGAN -> Icons.Rounded.Security
                             ModsSection.RADIO -> Icons.Rounded.Radio
                             ModsSection.MESIN -> Icons.Rounded.GraphicEq
-                            ModsSection.KONFLIK -> Icons.Rounded.Warning
+                            ModsSection.PERAWATAN -> Icons.Rounded.HealthAndSafety
+                            ModsSection.EXTRA -> Icons.Rounded.AutoFixHigh
                             ModsSection.RIWAYAT -> Icons.Rounded.History
                             ModsSection.SETELAN -> Icons.Rounded.Settings
                             ModsSection.PLUGINS -> Icons.Rounded.Extension
@@ -415,10 +433,11 @@ fun ModsManagerTab(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (active) palette.accent else Color.Transparent)
                                 .clickable { viewModel.setModsSection(sec) }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -443,11 +462,11 @@ fun ModsManagerTab(
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = palette.accent
+                                color = palette.titleSection
                             )
                         }
                         items(state.plugins, key = { it.fileName }) { plugin ->
-                            LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, alphaOverride = 0.65f, elevation = 3.dp) {
+                            LiquidGlassPanel(shape = RoundedCornerShape(20.dp), containerColor = palette.glassElevated, opacityScale = 0.86f, elevation = 3.dp) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -472,34 +491,56 @@ fun ModsManagerTab(
                         }
                     }
                 }
+                ModsSection.KENDARAAN -> {
+                    KnvjVehiclesSection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickKnvjFile = onPickKnvjFile,
+                        onPickGameFolder = onPickGameFolder,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                ModsSection.CADANGAN -> {
+                    KnvjRecoverySection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickGameFolder = onPickGameFolder,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 ModsSection.RADIO -> {
-                    SimpleModSectionCard(
-                        title = "Radio Kustom (Belum tersedia)",
-                        subtitle = "Penulisan ke bank/arsip radio audio/sfx/*.rpf akan diaktifkan pada tahap lanjutan setelah Tahap 1.",
-                        detail = "Status: Belum tersedia di Tahap 1 (belum menulis ke file game)",
-                        buttonText = "Belum tersedia",
-                        onClick = { viewModel.showToast("Radio kustom belum tersedia — Tahap 1 hanya staging & inspeksi paket", isError = true) },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    KnvjRadioSection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickKnvjFile = onPickKnvjFile,
+                        onPickGameFolder = onPickGameFolder,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 ModsSection.MESIN -> {
-                    SimpleModSectionCard(
-                        title = "Suara Mesin (Belum tersedia)",
-                        subtitle = "Instalasi pack audio DLC mesin membutuhkan tahap lanjutan dan engine RPF native.",
-                        detail = "Status: Belum tersedia di Tahap 1 (belum menulis ke file game)",
-                        buttonText = "Belum tersedia",
-                        onClick = { viewModel.showToast("Suara mesin belum tersedia — Tahap 1 hanya staging & inspeksi paket", isError = true) },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    KnvjEngineSoundSection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickKnvjFile = onPickKnvjFile,
+                        onPickGameFolder = onPickGameFolder,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                ModsSection.KONFLIK -> {
-                    SimpleModSectionCard(
-                        title = "Pemeriksa Konflik (Belum tersedia)",
-                        subtitle = "Pemindaian konflik file RPF & dlclist.xml akan diaktifkan setelah izin & engine target siap.",
-                        detail = "Status: Belum tersedia di Tahap 1 (pemeriksaan traversal ZIP aktif saat Impor mod)",
-                        buttonText = "Belum tersedia",
-                        onClick = { viewModel.showToast("Pemeriksa konflik RPF belum tersedia di Tahap 1", isError = true) },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
+                ModsSection.PERAWATAN -> {
+                    KnvjMaintenanceSection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickKnvjFile = onPickKnvjFile,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                ModsSection.EXTRA -> {
+                    KnvjExtraSection(
+                        knvj = knvj,
+                        viewModel = viewModel,
+                        onPickKnvjFile = onPickKnvjFile,
+                        onPickGameFolder = onPickGameFolder,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 ModsSection.RIWAYAT -> {
@@ -514,15 +555,16 @@ fun ModsManagerTab(
                         state = state,
                         viewModel = viewModel,
                         onRequestStoragePermission = onRequestStoragePermission,
+                        onPickGameFolder = onPickGameFolder,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 else -> {
-                // SIMP Horizon featured banner + scroll-safe mod staging collection (no clipping on short landscape!)
+                // Simple Mod Bay featured banner + scroll-safe mod staging collection (no clipping on short landscape!)
                 BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     val wide = maxWidth >= 500.dp
                     val colCard: @Composable (Modifier) -> Unit = { m ->
-                        LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.7f, modifier = m) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.90f, modifier = m) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -541,7 +583,7 @@ fun ModsManagerTab(
                                     }
                                     matchQuery && matchFilter
                                 }
-                                Text("Staging mod  ${filteredStaged.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                                Text("Staging mod  ${filteredStaged.size}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.titleSection)
                                 KnvjStoragePermissionStrip(
                                     granted = knvj.storage?.granted == true,
                                     onRequestStorage = onRequestStoragePermission
@@ -567,7 +609,8 @@ fun ModsManagerTab(
                                             onClick = { viewModel.setModsFilter(idx) },
                                             color = if (sel) palette.accent.copy(alpha = 0.22f) else Color.Transparent,
                                             shape = RoundedCornerShape(50),
-                                            border = BorderStroke(0.8.dp, if (sel) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f))
+                                            border = BorderStroke(0.8.dp, if (sel) palette.accent else palette.glassBorderTop.copy(alpha = 0.22f)),
+                                            modifier = Modifier.minimumInteractiveComponentSize()
                                         ) {
                                             Text(lbl, fontSize = 10.5.sp, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                                         }
@@ -595,7 +638,7 @@ fun ModsManagerTab(
                         }
                     }
                     val heroCard: @Composable (Modifier) -> Unit = { m ->
-                        LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.72f, modifier = m) {
+                        LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.92f, modifier = m) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -604,9 +647,9 @@ fun ModsManagerTab(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                             ) {
-                                // Generated studio hypercar hero banner (pure iOS 27 Liquid Glass frame)
+                                // Original studio mod-bay hero banner (pure iOS 27 Liquid Glass frame)
                                 val carPreview = if (LocalInspectionMode.current) {
-                                    painterResource(R.drawable.img_simp_car_hero)
+                                    painterResource(R.drawable.img_simple_mod_bay_1798499870374)
                                 } else {
                                     null
                                 }
@@ -624,8 +667,8 @@ fun ModsManagerTab(
                                         )
                                 ) {
                                     AsyncImage(
-                                        model = R.drawable.img_simp_car_hero,
-                                        contentDescription = "SIMP Horizon studio hypercar",
+                                        model = R.drawable.img_simple_mod_bay_1798499870374,
+                                        contentDescription = "Simple Mod Bay studio showcase",
                                         placeholder = carPreview,
                                         error = carPreview,
                                         contentScale = ContentScale.Crop,
@@ -647,7 +690,7 @@ fun ModsManagerTab(
                                         modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
                                     ) {
                                         Text(
-                                            text = "SIMP Horizon",
+                                            text = "Simple Mod Bay",
                                             fontFamily = DisplaySans,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -657,7 +700,7 @@ fun ModsManagerTab(
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Tambahkan mod pertama", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                    Text("Tambahkan mod pertama", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay)
                                     Text("Impor kendaraan, radio, audio, pakaian, animasi, dan lainnya.", fontSize = 11.sp, color = palette.textMuted, textAlign = TextAlign.Center)
                                 }
                                 Button(
@@ -717,7 +760,7 @@ fun LauncherSettingsTab(
             LiquidGlassPanel(
                 shape = RoundedCornerShape(24.dp),
                 containerColor = palette.glassRail,
-                alphaOverride = 0.78f,
+                opacityScale = 0.94f,
                 modifier = m
             ) {
                 Column(
@@ -726,7 +769,7 @@ fun LauncherSettingsTab(
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Pengaturan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                    Text("Pengaturan", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                     LauncherSettingsSection.entries.forEach { sec ->
                         val active = state.launcherSettingsSection == sec
                         val icon = when (sec) {
@@ -787,8 +830,8 @@ fun LauncherSettingsTab(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column {
-                                        Text("PRESET GRAFIS", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.accent)
-                                        Text(cli.presetName, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                        Text("PRESET GRAFIS", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
+                                        Text(cli.presetName, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay)
                                     }
                                     Surface(
                                         onClick = {
@@ -798,7 +841,7 @@ fun LauncherSettingsTab(
                                         },
                                         color = palette.glassRail.copy(alpha = 0.55f),
                                         shape = RoundedCornerShape(50),
-                                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.45f))
+                                        border = BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.40f))
                                     ) {
                                         Text("Preset ▾", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                                     }
@@ -806,9 +849,9 @@ fun LauncherSettingsTab(
                             }
                         }
                         item {
-                            LiquidGlassPanel(shape = RoundedCornerShape(22.dp), alphaOverride = 0.72f) {
+                            LiquidGlassPanel(shape = RoundedCornerShape(22.dp), opacityScale = 0.92f) {
                                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("GRAFIS", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                                    Text("GRAFIS", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                                     SettingPillRow("GRAFIS", cli.graphicsLevel) {
                                         val opts = listOf("RENDAH", "BAWAAN", "TINGGI")
                                         viewModel.updateCliSettings { it.copy(graphicsLevel = opts[(opts.indexOf(it.graphicsLevel) + 1) % opts.size]) }
@@ -817,7 +860,7 @@ fun LauncherSettingsTab(
                                         val opts = listOf("BAWAAN RENDAH", "BAWAAN NORMAL", "BAWAAN SANGAT TINGGI")
                                         viewModel.updateCliSettings { it.copy(textureQuality = opts[(opts.indexOf(it.textureQuality) + 1) % opts.size]) }
                                     }
-                                    Text("TAMPILAN DAN FPS (${cli.fpsTarget} FPS)", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                                    Text("TAMPILAN DAN FPS (${cli.fpsTarget} FPS)", fontFamily = TelemetryMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                                     LiquidGlassSlider(value = cli.fpsTarget.toFloat(), onValueChange = { f -> viewModel.updateCliSettings { it.copy(fpsTarget = f.toInt()) } }, valueRange = 30f..120f)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("Matikan V-Sync (-androidNoVSync)", fontSize = 12.sp, color = palette.textPrimary)
@@ -863,7 +906,7 @@ fun LauncherSettingsTab(
                             }
                         }
                         item {
-                            Text("TEMA TOMBOL (14 PILIHAN)", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                            Text("TEMA TOMBOL (14 PILIHAN)", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                             Spacer(Modifier.height(8.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AuxiliaryData.touchThemes.forEach { t ->
@@ -895,9 +938,9 @@ fun LauncherSettingsTab(
                     modifier = m
                 )
                 LauncherSettingsSection.BENCHMARK -> {
-                    LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.72f, modifier = m) {
+                    LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.92f, modifier = m) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("HASIL UJI PERFORMA", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.accent)
+                            Text("HASIL UJI PERFORMA", fontFamily = TelemetryMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
                             Text(state.benchmarkSummary ?: "Belum ada hasil", fontFamily = TelemetryMono, fontSize = 14.sp, color = palette.textPrimary)
                             Button(
                                 onClick = { viewModel.runBenchmarkMock() },
@@ -933,7 +976,7 @@ fun LauncherSettingsTab(
                             }
                         }
                         items(state.updateFiles, key = { it.path }) { f ->
-                            LiquidGlassPanel(shape = RoundedCornerShape(14.dp), containerColor = palette.glassElevated, alphaOverride = 0.6f, elevation = 2.dp) {
+                            LiquidGlassPanel(shape = RoundedCornerShape(14.dp), containerColor = palette.glassElevated, opacityScale = 0.84f, elevation = 2.dp) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.CheckCircle, null, tint = palette.success, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(10.dp))
@@ -944,7 +987,7 @@ fun LauncherSettingsTab(
                     }
                 }
                 LauncherSettingsSection.ABOUT -> {
-                    LiquidGlassPanel(shape = RoundedCornerShape(24.dp), alphaOverride = 0.72f, modifier = m) {
+                    LiquidGlassPanel(shape = RoundedCornerShape(24.dp), opacityScale = 0.92f, modifier = m) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -963,20 +1006,20 @@ fun LauncherSettingsTab(
                                         fontFamily = DisplaySans,
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = palette.textPrimary
+                                        color = palette.titleDisplay
                                     )
                                     Text(
                                         text = "GTA V Launcher & SIMP TRAINER  •  Powered by Draccotech",
                                         fontFamily = DisplaySans,
                                         fontSize = 11.5.sp,
-                                        color = palette.textSecondary,
+                                        color = palette.titleSection,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Surface(
                                     color = palette.glassElevated.copy(alpha = 0.65f),
                                     shape = RoundedCornerShape(50),
-                                    border = BorderStroke(0.85.dp, Color.White.copy(alpha = 0.30f))
+                                    border = BorderStroke(0.85.dp, palette.glassBorderTop.copy(alpha = 0.30f))
                                 ) {
                                     Text(
                                         text = "VERSI ${CreatorSocialLinks.APP_VERSION}",
@@ -990,7 +1033,7 @@ fun LauncherSettingsTab(
                             }
 
                             Text(
-                                text = "Launcher GTA V landscape dengan overlay SIMP TRAINER v${CreatorSocialLinks.TRAINER_VERSION} terintegrasi bergaya iOS 27 Liquid Glass. Alur utama: launcher → deteksi versi data game (1.61.1 / 1.73.0) → peluncuran → overlay trainer mengambang.",
+                                text = "Launcher GTA V landscape dengan overlay SIMP TRAINER v${CreatorSocialLinks.TRAINER_VERSION} terintegrasi — mendukung dua gaya penuh (iOS 27 Liquid Glass & Google Pixel Material You) beserta layar loading adaptif. Alur utama: launcher → deteksi versi data game (1.61.1 / 1.73.0) → peluncuran → overlay trainer mengambang.",
                                 fontFamily = DisplaySans,
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
@@ -1002,7 +1045,7 @@ fun LauncherSettingsTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(0.8.dp)
-                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .background(palette.glassBorderTop.copy(alpha = 0.22f))
                             )
 
                             CreatorSocialSection(
@@ -1014,11 +1057,11 @@ fun LauncherSettingsTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(0.8.dp)
-                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .background(palette.glassBorderTop.copy(alpha = 0.18f))
                             )
 
                             Text(
-                                text = "Catatan: prototipe ini memakai MockGameBridge lokal tanpa file .so, tanpa hook native, dan tanpa aset berhak cipta.",
+                                text = "Catatan: build final UI ini siap dikawinkan ke launcher asli melalui antarmuka GameBridge / SimpleViewModel.bridgeProvider (saat ini aktif dengan MockGameBridge lokal tanpa file .so atau hook native).",
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.sp,
                                 color = palette.textMuted,
@@ -1101,7 +1144,7 @@ private fun SimpleModSectionCard(
     val palette = LocalTrainerPalette.current
     LiquidGlassPanel(
         shape = RoundedCornerShape(24.dp),
-        alphaOverride = 0.72f,
+        opacityScale = 0.92f,
         modifier = modifier
     ) {
         Column(
@@ -1117,12 +1160,12 @@ private fun SimpleModSectionCard(
                 fontFamily = DisplaySans,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                color = palette.titleDisplay
             )
             Text(
                 text = subtitle,
                 fontSize = 12.5.sp,
-                color = palette.textSecondary,
+                color = palette.titleSection,
                 lineHeight = 18.sp
             )
             Surface(
