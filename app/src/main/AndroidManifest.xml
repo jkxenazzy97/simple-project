@@ -12,9 +12,12 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
-    <!-- Only inspect the user-supplied original game's public launcher. -->
+    <!-- Discover only activities with the normal public launcher intent, not all installed packages. -->
     <queries>
-        <package android:name="com.thegwchr.fuzzy" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

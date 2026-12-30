@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -139,7 +140,7 @@ fun SaveManagerTab(
     val selected = saves.firstOrNull { it.id == state.selectedSaveId }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 640.dp
+        val isWide = maxWidth >= 640.dp || (maxWidth >= 480.dp && maxHeight < 440.dp)
 
         val previewPane: @Composable (Modifier) -> Unit = { mod ->
             LiquidGlassPanel(
@@ -147,7 +148,7 @@ fun SaveManagerTab(
                 opacityScale = 0.94f,
                 modifier = mod
             ) {
-                Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), contentAlignment = Alignment.Center) {
                     if (selected == null) {
                         Text(
                             text = "Impor simpanan atau pilih folder.",
@@ -180,7 +181,7 @@ fun SaveManagerTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SaveSubTab("Simpanan  ${state.saves.count { !it.isBackup }}", !showBackup) { showBackup = false }
                         SaveSubTab("Cadangan  ${state.saves.count { it.isBackup }}", showBackup) { showBackup = true }
                     }
@@ -378,7 +379,7 @@ fun ModsManagerTab(
             ) {
                 Text("KNVJ Mod", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = palette.titleDisplay, modifier = Modifier.weight(1f))
                 Text(
-                    text = "${knvj.stagedPackages.size} staging • $activePlugins aktif",
+                    text = "${knvj.stagedPackages.size} staging",
                     fontFamily = TelemetryMono,
                     fontSize = 11.sp,
                     color = palette.textSecondary
@@ -751,7 +752,6 @@ fun LauncherSettingsTab(
 ) {
     val palette = LocalTrainerPalette.current
     val cli = state.cliSettings
-    val activeTouchTheme = AuxiliaryData.touchThemes.firstOrNull { it.id == state.touchThemeId } ?: AuxiliaryData.touchThemes[2]
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 600.dp
@@ -885,44 +885,10 @@ fun LauncherSettingsTab(
                 LauncherSettingsSection.KONTROL -> {
                     LazyColumn(modifier = m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
-                            // Touch Preview bar matching Screenshot 4
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(82.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.horizontalGradient(listOf(palette.glassRail, activeTouchTheme.ringColor.copy(alpha = 0.3f), palette.glassRail)))
-                                    .border(1.dp, palette.glassBorderTop.copy(alpha = 0.3f), RoundedCornerShape(22.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TouchOrb("Tembak", activeTouchTheme.ringColor, activeTouchTheme.fillColor, false)
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(Icons.Rounded.Pause, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                                        Text("Jeda", fontSize = 11.sp, color = Color.White)
-                                    }
-                                    TouchOrb("Lari", activeTouchTheme.ringColor, activeTouchTheme.fillColor, true)
-                                }
-                            }
-                        }
-                        item {
-                            Text("TEMA TOMBOL (14 PILIHAN)", fontFamily = TelemetryMono, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = palette.titleSection)
-                            Spacer(Modifier.height(8.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AuxiliaryData.touchThemes.forEach { t ->
-                                    val sel = t.id == state.touchThemeId
-                                    Surface(
-                                        onClick = { viewModel.setTouchTheme(t.id) },
-                                        color = if (sel) palette.accent.copy(alpha = 0.24f) else palette.glassElevated.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(if (sel) 1.4.dp else 0.8.dp, if (sel) palette.accent else palette.glassBorderTop.copy(alpha = 0.2f))
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                                            Box(modifier = Modifier.size(18.dp).clip(CircleShape).background(t.fillColor).border(1.6.dp, t.ringColor, CircleShape))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(t.label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = palette.textPrimary)
-                                        }
-                                    }
+                            LiquidGlassPanel(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Kontrol bawaan game", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.textPrimary)
+                                    Text("HUD, joystick dan tombol sentuh dikelola oleh game. SIMP tidak mengganti posisi atau tema kontrol native.", color = palette.textSecondary, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -1033,7 +999,7 @@ fun LauncherSettingsTab(
                             }
 
                             Text(
-                                text = "Launcher GTA V landscape dengan rencana integrasi SIMP TRAINER v${CreatorSocialLinks.TRAINER_VERSION} terintegrasi — mendukung dua gaya penuh (iOS 27 Liquid Glass & Google Pixel Material You) beserta layar loading adaptif. Alur utama: launcher → deteksi versi data game (1.61.1 / 1.73.0) → peluncuran → overlay trainer mengambang.",
+                                text = "Launcher SIMP: pilih aplikasi game terinstal dan buka melalui launcher publik. Mod Manager memakai pemilihan folder tersendiri. Trainer memerlukan runtime yang terverifikasi.",
                                 fontFamily = DisplaySans,
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,

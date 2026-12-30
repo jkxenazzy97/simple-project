@@ -312,7 +312,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
             trainerWidthPercent = prefs.trainerWidthPercent,
             trainerHeightPercent = prefs.trainerHeightPercent,
             trainerEnabled = prefs.trainerEnabled,
-            showOnboarding = !prefs.onboardingDone,
+            showOnboarding = false,
             overlayPermGranted = android.provider.Settings.canDrawOverlays(application),
             notifPermGranted = android.os.Build.VERSION.SDK_INT < 33 || application.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED,
             favorites = prefs.favorites,
@@ -1361,7 +1361,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun reopenOnboarding() {
-        _uiState.update { it.copy(showOnboarding = true) }
+        showToast("Overlay SIMP belum tersedia pada peluncuran eksternal. Tidak perlu izin overlay.")
     }
 
     fun setMinimized(minimized: Boolean) {
@@ -1732,14 +1732,15 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     val hasIntegratedLaunch: Boolean
         get() = onRuntimeLaunchRequested != null
 
-    fun requestPlayFromHome() {
+    fun requestPlayFromHome(target: ExternalGameLauncher.Target? = null) {
         val state = _uiState.value
         if (state.isLaunching || state.bridgeConnected || state.isInGame) return
         if (hasIntegratedLaunch) {
             requestGameLaunch()
             return
         }
-        val result = ExternalGameLauncher.open(getApplication<Application>(), state.gameVersion.label)
+        if (target == null) { showToast("Pilih aplikasi game terinstal terlebih dahulu.", isError = true); return }
+        val result = ExternalGameLauncher.open(getApplication<Application>(), target)
         _uiState.update {
             it.copy(bridgeConnected = false, isInGame = false, runtimeSessionId = null,
                 launchProgress = 0f, launchStepIndex = 0, launchCurrentLabel = "",

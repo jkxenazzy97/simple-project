@@ -92,7 +92,6 @@ import com.example.data.knvj.KnvjPickPurpose
 import com.example.ui.components.ItemInspectorDialog
 import com.example.ui.components.LaunchLoadingOverlay
 import com.example.ui.components.NosHud
-import com.example.ui.components.OnboardingOverlay
 import com.example.ui.components.SpeedometerHud
 import com.example.ui.components.TelemetryCapsule
 import com.example.ui.components.TrainerWindow
@@ -676,7 +675,8 @@ private fun SimpleProjectApp(
                     exit = fadeOut() + slideOutVertically { it / 2 },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     val p = LocalTrainerPalette.current
                     val accent = if (state.toastIsError) p.danger else p.accent
@@ -696,16 +696,6 @@ private fun SimpleProjectApp(
                         )
                     }
                 }
-            }
-
-            // Onboarding permission flow
-            if (state.showOnboarding) {
-                OnboardingOverlay(
-                    strings = strings,
-                    initialOverlay = state.overlayPermGranted,
-                    initialNotif = state.notifPermGranted,
-                    onComplete = { ov, nf -> vm.completeOnboarding(ov, nf) }
-                )
             }
 
             // Full-screen adaptive GTA V launch loading overlay (iOS spinner vs Pixel spectrum wave)
