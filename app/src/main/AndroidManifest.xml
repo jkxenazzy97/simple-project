@@ -12,6 +12,11 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
+    <!-- Only inspect the user-supplied original game's public launcher. -->
+    <queries>
+        <package android:name="com.thegwchr.fuzzy" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -34,6 +39,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Private SIMPLE PROJECT IPC endpoint. Transport is not a game engine. -->
+        <service
+            android:name=".bridge.SimpGameSessionService"
+            android:exported="false"
+            android:process=":game" />
     </application>
 
 </manifest>
+

@@ -107,7 +107,8 @@ data class BridgeStatus(
     val connected: Boolean,
     val mode: SessionMode,
     val gameVersion: GameDataVersion,
-    val isMock: Boolean
+    val isMock: Boolean,
+    val sessionId: String? = null
 )
 
 data class CommandLogEntry(
@@ -123,9 +124,13 @@ data class CommandLogEntry(
 interface GameBridge {
     suspend fun getStatus(): BridgeStatus
     suspend fun exec(command: String, args: Map<String, Any?> = emptyMap()): CommandResult
-    suspend fun setMenuState(open: Boolean)       // TX 106
-    suspend fun setAspect(ratio: Float)           // TX 103
-    suspend fun setTouch(stateLabel: String)      // TX 101
-    suspend fun setGamepadConfig(config: String)  // TX 105
-    fun onGamepadEvent(): Flow<String>            // TX 104, callback event 1
+    /** Session-aware production commands; older/test bridges fail closed by default. */
+    suspend fun execForSession(sessionId: String, command: String, args: Map<String, Any?> = emptyMap()): CommandResult =
+        CommandResult(false, -15, "Token sesi belum didukung", "-15|Token sesi belum didukung")
+    suspend fun setMenuState(open: Boolean)
+    suspend fun setAspect(ratio: Float)
+    suspend fun setTouch(stateLabel: String)
+    suspend fun setGamepadConfig(config: String)
+    fun onGamepadEvent(): Flow<String>
 }
+

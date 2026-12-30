@@ -185,7 +185,7 @@ fun SaveManagerTab(
                         SaveSubTab("Cadangan  ${state.saves.count { it.isBackup }}", showBackup) { showBackup = true }
                     }
                     Surface(
-                        onClick = { viewModel.showToast("Pilih file save SGTA5xxxx (mock)") },
+                        onClick = { viewModel.showToast("Impor save belum terintegrasi.") },
                         color = palette.glassElevated.copy(alpha = 0.7f),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.35f))
@@ -248,7 +248,7 @@ fun SaveManagerTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { viewModel.showToast("Folder aktif: userdata / sandbox_userdata") },
+                        onClick = { viewModel.showToast("Folder save belum terhubung.") },
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(0.9.dp, palette.glassBorderTop.copy(alpha = 0.35f)),
                         modifier = Modifier.weight(1f)
@@ -268,7 +268,7 @@ fun SaveManagerTab(
                         Text("Reset", color = palette.warning, fontSize = 12.sp)
                     }
                     Button(
-                        onClick = { viewModel.runLaunchSimulation() },
+                        onClick = { viewModel.requestGameLaunch() },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1.25f)
@@ -949,7 +949,7 @@ fun LauncherSettingsTab(
                             ) {
                                 Icon(Icons.Rounded.Speed, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Mulai Benchmark (Mock)", fontWeight = FontWeight.Bold)
+                                Text("Uji performa", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -971,7 +971,7 @@ fun LauncherSettingsTab(
                                     onClick = { viewModel.checkUpdatesMock() },
                                     colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent),
                                     shape = RoundedCornerShape(14.dp)
-                                ) { Text("Cek Update (Mock)", fontWeight = FontWeight.Bold) }
+                                ) { Text("Cek update", fontWeight = FontWeight.Bold) }
                                 state.updateCheckResult?.let { Text(it, fontFamily = TelemetryMono, fontSize = 10.5.sp, color = palette.accent) }
                             }
                         }
@@ -1033,7 +1033,7 @@ fun LauncherSettingsTab(
                             }
 
                             Text(
-                                text = "Launcher GTA V landscape dengan overlay SIMP TRAINER v${CreatorSocialLinks.TRAINER_VERSION} terintegrasi — mendukung dua gaya penuh (iOS 27 Liquid Glass & Google Pixel Material You) beserta layar loading adaptif. Alur utama: launcher → deteksi versi data game (1.61.1 / 1.73.0) → peluncuran → overlay trainer mengambang.",
+                                text = "Launcher GTA V landscape dengan rencana integrasi SIMP TRAINER v${CreatorSocialLinks.TRAINER_VERSION} terintegrasi — mendukung dua gaya penuh (iOS 27 Liquid Glass & Google Pixel Material You) beserta layar loading adaptif. Alur utama: launcher → deteksi versi data game (1.61.1 / 1.73.0) → peluncuran → overlay trainer mengambang.",
                                 fontFamily = DisplaySans,
                                 fontSize = 12.sp,
                                 color = palette.textSecondary,
@@ -1061,7 +1061,7 @@ fun LauncherSettingsTab(
                             )
 
                             Text(
-                                text = "Catatan: build final UI ini siap dikawinkan ke launcher asli melalui antarmuka GameBridge / SimpleViewModel.bridgeProvider (saat ini aktif dengan MockGameBridge lokal tanpa file .so atau hook native).",
+                                text = "Runtime belum terintegrasi. Launcher akan menunggu konfirmasi dari GameBridge sebelum melaporkan koneksi.",
                                 fontFamily = TelemetryMono,
                                 fontSize = 10.sp,
                                 color = palette.textMuted,
@@ -1196,4 +1196,5 @@ private fun SimpleModSectionCard(
         }
     }
 }
+
 

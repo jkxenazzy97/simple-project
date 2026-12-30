@@ -1,0 +1,47 @@
+name: SIMP Debug Build
+on:
+  push:
+    branches: [simp-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: simp-debug-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  debug-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SIMP_CI: "true"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Ensure Android SDK platform 37
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk_root"
+          if [[ ! -f "$sdk_root/platforms/android-37/android.jar" ]]; then
+            sdkmanager --channel=3 --install "platforms;android-37"
+          fi
+          test -f "$sdk_root/platforms/android-37/android.jar"
+      - name: Build debug APK and instrumentation test APK
+        run: bash gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Run JVM unit tests
+        run: bash gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SIMP-development-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3

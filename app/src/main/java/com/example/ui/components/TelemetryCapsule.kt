@@ -59,9 +59,9 @@ fun TelemetryCapsule(
 
     val segments = buildList {
         if (showClock) add(clock to palette.textPrimary)
-        if (showFps) add("$fps FPS" to palette.textPrimary)
+        if (showFps) add((if (fps >= 0) "$fps FPS" else "— FPS") to palette.textPrimary)
         if (showTemp) add((if (tempC > 0f) "${"%.1f".format(tempC)}°C" else "--°C") to tempColor)
-        if (showRam) add("${"%.0f".format(ramMb)} MB" to palette.textSecondary)
+        if (showRam) add((if (ramMb >= 0f) "${"%.0f".format(ramMb)} MB" else "— MB") to palette.textSecondary)
     }.ifEmpty { listOf(clock to palette.textPrimary) }
 
     LiquidGlassCapsule(
@@ -103,3 +103,4 @@ fun TelemetryCapsule(
         }
     }
 }
+

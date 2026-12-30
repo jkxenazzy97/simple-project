@@ -77,8 +77,8 @@ import com.example.ui.theme.UiDesignStyle
 
 /**
  * Primary entry screen for Simple Project — a full-screen LANDSCAPE GTA V Launcher styled in heavy
- * iOS 27 Liquid Glass. Pressing PLAY / LAUNCH transitions into the in-game stage where the
- * floating SIMP TRAINER overlay appears.
+ * PLAY opens the installed game if no integrated adapter is registered.
+ * External handoff does not start a SIMP trainer session.
  */
 @Composable
 fun LauncherShell(
@@ -532,7 +532,7 @@ private fun LauncherHeroCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "GTA V Data ${state.gameVersion.label}",
+                    text = if (state.bridgeConnected) "Runtime terhubung • ${state.gameVersion.label}" else "Runtime belum terhubung • ${state.gameVersion.label}",
                     fontFamily = TelemetryMono,
                     fontSize = 10.sp,
                     color = palette.textSecondary
@@ -549,7 +549,9 @@ private fun LauncherHeroCard(
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "Launcher landscape dengan overlay SIMP TRAINER terintegrasi. Saat game dijalankan, panel trainer mengambang otomatis di layar.",
+                    text = if (viewModel.hasIntegratedLaunch)
+                        "Koneksi runtime harus terverifikasi sebelum fitur game dapat digunakan."
+                    else "Membuka aplikasi game 1.61.1 yang terinstal. Mode permainan dipilih di game; trainer SIMP belum terhubung.",
                     fontFamily = DisplaySans,
                     fontSize = 11.5.sp,
                     color = palette.textSecondary,
@@ -558,8 +560,8 @@ private fun LauncherHeroCard(
             }
 
             val isPixel = LocalGlassConfig.current.isPixel
-            // Mode selector pills
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Integrated mode is not sent to the external application.
+            if (viewModel.hasIntegratedLaunch) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SessionMode.entries.forEach { mode ->
                     val active = state.sessionMode == mode
                     val tint = if (mode == SessionMode.ONLINE) palette.danger else palette.accent
@@ -596,7 +598,8 @@ private fun LauncherHeroCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = { viewModel.runLaunchSimulation() },
+                    onClick = { viewModel.requestPlayFromHome() },
+                    enabled = !state.isLaunching && !state.bridgeConnected,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
                         contentColor = palette.onAccent
@@ -610,7 +613,11 @@ private fun LauncherHeroCard(
                     Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (state.isLaunching) "MELUNCURKAN..." else "PLAY / LAUNCH",
+                        text = when {
+                            state.isLaunching -> "MELUNCURKAN..."
+                            viewModel.hasIntegratedLaunch -> "PLAY / LAUNCH"
+                            else -> "PLAY GAME"
+                        },
                         fontFamily = DisplaySans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
@@ -660,7 +667,7 @@ private fun LauncherControlCard(
                 letterSpacing = 1.sp
             )
 
-            // SIMP Trainer ON/OFF toggle
+            // The external app is not controlled by SIMP. No effective trainer toggle in this mode.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -674,12 +681,13 @@ private fun LauncherControlCard(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = if (state.trainerEnabled) "Overlay SIMP muncul otomatis saat main" else "Nonaktif (hanya helper grafis)",
+                        text = if (!viewModel.hasIntegratedLaunch) "Tidak tersedia pada peluncuran eksternal"
+                        else if (state.trainerEnabled) "Trainer diminta; overlay belum terintegrasi" else "Nonaktif",
                         fontSize = 11.sp,
                         color = palette.textMuted
                     )
                 }
-                LiquidGlassToggle(
+                if (viewModel.hasIntegratedLaunch) LiquidGlassToggle(
                     checked = state.trainerEnabled,
                     onCheckedChange = { viewModel.setTrainerEnabled(it) },
                     testTag = "launcher_trainer_toggle"
@@ -702,13 +710,15 @@ private fun LauncherControlCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = state.gameVersion.activityClass.substringAfterLast('.'),
+                        text = if (state.bridgeConnected) "Sesi runtime terverifikasi"
+                        else if (viewModel.hasIntegratedLaunch) "Backend runtime belum terverifikasi"
+                        else "Peluncuran eksternal • tanpa koneksi trainer",
                         fontFamily = TelemetryMono,
                         fontSize = 11.sp,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "${state.gameVersion.engineLib} • ${state.gameVersion.trainerLib}",
+                        text = "SIMP IPC • baseline 1.61.1",
                         fontFamily = TelemetryMono,
                         fontSize = 10.sp,
                         color = palette.textMuted
@@ -770,3 +780,4 @@ private fun SummaryGlassTile(
         }
     }
 }
+

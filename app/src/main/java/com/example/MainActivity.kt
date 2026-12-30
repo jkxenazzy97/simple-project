@@ -405,7 +405,7 @@ private fun SimpleProjectApp(
                                     modifier = Modifier.align(Alignment.Center)
                                 ) {
                                     Text(
-                                        text = "GAME VIEWPORT AKTIF (SIMULASI)",
+                                        text = "NATIVE VIEWPORT BELUM TERINTEGRASI",
                                         fontFamily = TelemetryMono,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -772,3 +772,4 @@ private fun SimpleProjectApp(
         }
     }
 }
+

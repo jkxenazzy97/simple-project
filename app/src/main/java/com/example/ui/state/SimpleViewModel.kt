@@ -18,9 +18,15 @@ import kotlinx.coroutines.withContext
 import com.example.bridge.CommandLogEntry
 import com.example.bridge.CommandResult
 import com.example.bridge.GameBridge
+import com.example.bridge.ExternalGameLauncher
 import com.example.bridge.GameDataVersion
 import com.example.bridge.MenuItem
-import com.example.bridge.MockGameBridge
+import com.example.bridge.AndroidGameBridgeStub
+import com.example.bridge.BinderGameBridge
+import com.example.bridge.RuntimeLaunchPolicy
+import com.example.bridge.RuntimeLaunchRequest
+import com.example.bridge.RuntimeSessionGate
+import com.example.bridge.BridgeStatus
 import com.example.bridge.SessionMode
 import com.example.data.AppLanguage
 import com.example.data.AuxiliaryData
@@ -62,7 +68,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class RailTab {
     HOME, SEARCH, FAVORITES, HISTORY, ACTIVE, SETTINGS
@@ -129,10 +136,11 @@ data class SimpleUiState(
     val trainerEnabled: Boolean = true,
     val sessionMode: SessionMode = SessionMode.STORY,
     val gameVersion: GameDataVersion = GameDataVersion.V1_61_1,
-    val bridgeConnected: Boolean = true,
+    val bridgeConnected: Boolean = false,
+    val runtimeSessionId: String? = null,
     val showOnboarding: Boolean = false,
-    val overlayPermGranted: Boolean = true,
-    val notifPermGranted: Boolean = true,
+    val overlayPermGranted: Boolean = false,
+    val notifPermGranted: Boolean = false,
     // Launcher-first architecture: app opens on Launcher, enters In-Game when PLAY/LAUNCH completes
     val isInGame: Boolean = false,
     val launcherTab: LauncherTab = LauncherTab.HOME,
@@ -163,13 +171,13 @@ data class SimpleUiState(
     val favorites: Set<String> = setOf("pl_god", "ext_veh_fix_all", "tp_waypoint"),
     val quickActionKeys: List<String> = listOf("pl_god", "ext_veh_fix_all", "tp_waypoint"),
     val historyLog: List<CommandLogEntry> = emptyList(),
-    val plugins: List<ShvPluginRecord> = AuxiliaryData.defaultPlugins,
-    val saves: List<SaveSlotRecord> = AuxiliaryData.sampleSaves,
+    val plugins: List<ShvPluginRecord> = emptyList(),
+    val saves: List<SaveSlotRecord> = emptyList(),
     val cliSettings: GameCliSettings = GameCliSettings(),
     val touchThemeId: String = "kontur",
     val gamepadConfig: GamepadConfigState = GamepadConfigState(),
-    val releaseJsonText: String = AuxiliaryData.sampleReleaseJson,
-    val updateFiles: List<UpdateFileItem> = AuxiliaryData.sampleUpdateFiles,
+    val releaseJsonText: String = "",
+    val updateFiles: List<UpdateFileItem> = emptyList(),
     val updateCheckResult: String? = null,
     val launchLogs: List<String> = emptyList(),
     val isLaunching: Boolean = false,
@@ -177,10 +185,10 @@ data class SimpleUiState(
     val launchStepIndex: Int = 0,
     val launchTotalSteps: Int = 7,
     val launchCurrentLabel: String = "",
-    val benchmarkSummary: String? = "Belum dijalankan • Ketuk Mulai Benchmark",
-    val telemetryClock: String = "14:44:36",
-    val telemetryFps: Int = 60,
-    val telemetryRamMb: Float = 739.5f,
+    val benchmarkSummary: String? = "Belum tersedia — runtime telemetry belum terintegrasi.",
+    val telemetryClock: String = "--:--:--",
+    val telemetryFps: Int = -1,
+    val telemetryRamMb: Float = -1f,
     val telemetryTempC: Float = -1f,
     val nfsGauge: NfsGaugeConfig = NfsGaugeConfig(),
     val nfsAssets: NfsGaugeAssets? = null,
@@ -194,7 +202,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         /**
          * Hook integrasi launcher asli:
-         * Isi sebelum MainActivity dibuat untuk mengganti MockGameBridge
+         * Isi sebelum MainActivity dibuat untuk mengganti bridge yang terputus
          * dengan implementasi Binder/JNI nyata (mis. AndroidGameBridge).
          */
         @Volatile
@@ -205,12 +213,16 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
          * Mengembalikan true jika peluncuran ditangani launcher asli.
          */
         @Volatile
+        @Deprecated("Use the session-correlated onRuntimeLaunchRequested callback.")
         var onRealLaunchRequested: ((mode: SessionMode, version: GameDataVersion, trainerEnabled: Boolean) -> Boolean)? = null
+
+        /** Must start an authorized runtime and pass its launch request unchanged to :game. */
+        @Volatile
+        var onRuntimeLaunchRequested: ((RuntimeLaunchRequest) -> Boolean)? = null
     }
 
     private val prefs = SimplePrefs(application.applicationContext)
-    private val mockBridge = MockGameBridge()
-    private val bridge: GameBridge = bridgeProvider?.invoke() ?: mockBridge
+    private val bridge: GameBridge = runCatching { bridgeProvider?.invoke() }.getOrNull() ?: BinderGameBridge(application)
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private val _uiState = MutableStateFlow(
@@ -301,8 +313,8 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
             trainerHeightPercent = prefs.trainerHeightPercent,
             trainerEnabled = prefs.trainerEnabled,
             showOnboarding = !prefs.onboardingDone,
-            overlayPermGranted = prefs.overlayPermGranted,
-            notifPermGranted = prefs.notifPermGranted,
+            overlayPermGranted = android.provider.Settings.canDrawOverlays(application),
+            notifPermGranted = android.os.Build.VERSION.SDK_INT < 33 || application.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED,
             favorites = prefs.favorites,
             quickActionKeys = prefs.quickActions,
             touchThemeId = prefs.touchThemeId,
@@ -317,6 +329,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
 
     private var logCounter = 1L
     private var launchJob: Job? = null
+    private var launchGeneration = 0L
 
     val knvj: KnvjController = KnvjController(
         app = application,
@@ -328,7 +341,6 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     init {
-        mockBridge.trainerEnabled = prefs.trainerEnabled
         // Restore persisted custom background / trainer wallpaper if available
         prefs.customBgUri?.let { saved ->
             restoreWallpaper(saved, isTrainer = false)
@@ -338,8 +350,6 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         }
         reloadNfsGaugeAssets(silent = true)
         startTelemetryTicker()
-        startNfsDemoLoop()
-        startNosLoop()
         knvj.refreshAll()
     }
 
@@ -364,14 +374,15 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             while (true) {
                 val now = timeFormat.format(Date())
-                val fps = if (_uiState.value.sessionMode == SessionMode.ONLINE) 58 else Random.nextInt(57, 61)
-                val ram = (734f + Random.nextFloat() * 14f)
+                val snapshot = _uiState.value
+                val connected = snapshot.bridgeConnected && verifiedStatus(snapshot.gameVersion, snapshot.sessionMode, snapshot.runtimeSessionId)
                 val tempC = readBatteryTemperatureC()
                 _uiState.update {
                     it.copy(
                         telemetryClock = now,
-                        telemetryFps = fps,
-                        telemetryRamMb = (ram * 10).toInt() / 10f,
+                        telemetryFps = -1,
+                        telemetryRamMb = -1f,
+                        bridgeConnected = if (it.gameVersion == snapshot.gameVersion && it.sessionMode == snapshot.sessionMode && it.runtimeSessionId == snapshot.runtimeSessionId && snapshot.bridgeConnected) connected else it.bridgeConnected,
                         telemetryTempC = tempC
                     )
                 }
@@ -1140,8 +1151,8 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setSessionMode(mode: SessionMode) {
-        mockBridge.sessionMode = mode
-        _uiState.update { it.copy(sessionMode = mode) }
+        if (_uiState.value.isLaunching) return
+        _uiState.update { it.copy(sessionMode = mode, bridgeConnected = false, runtimeSessionId = null) }
         if (mode == SessionMode.ONLINE) {
             if (_uiState.value.drift.mode != HandlingMode.OFF) {
                 restoreHandlingAndTurnOff(reason = "ONLINE_AUTO_RESTORE")
@@ -1322,26 +1333,28 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setGameVersion(version: GameDataVersion) {
-        mockBridge.gameVersion = version
-        _uiState.update { it.copy(gameVersion = version) }
+        if (_uiState.value.isLaunching) return
+        _uiState.update { it.copy(gameVersion = version, bridgeConnected = false, runtimeSessionId = null) }
         knvj.refreshAll()
-        showToast("Versi data: ${version.label} (${version.engineLib}) • Engine auto-resolve diperbarui")
+        showToast("Versi data dipilih: ${version.label}. Runtime belum diverifikasi.")
     }
 
     fun setTrainerEnabled(enabled: Boolean) {
         prefs.trainerEnabled = enabled
-        mockBridge.trainerEnabled = enabled
         _uiState.update { it.copy(trainerEnabled = enabled) }
     }
 
     fun completeOnboarding(overlayGranted: Boolean, notifGranted: Boolean) {
-        prefs.overlayPermGranted = overlayGranted
-        prefs.notifPermGranted = notifGranted
+        val app = getApplication<Application>()
+        val realOverlay = android.provider.Settings.canDrawOverlays(app)
+        val realNotif = android.os.Build.VERSION.SDK_INT < 33 || app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        prefs.overlayPermGranted = realOverlay
+        prefs.notifPermGranted = realNotif
         prefs.onboardingDone = true
         _uiState.update {
             it.copy(
-                overlayPermGranted = overlayGranted,
-                notifPermGranted = notifGranted,
+                overlayPermGranted = realOverlay,
+                notifPermGranted = realNotif,
                 showOnboarding = false
             )
         }
@@ -1454,7 +1467,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         val cmd = item.command ?: item.target
         viewModelScope.launch {
             _uiState.update { it.copy(commandInFlight = true) }
-            val result = bridge.exec(cmd, if (valueOverride != null) mapOf("value" to valueOverride) else emptyMap())
+            val result = checkedExec(cmd, if (valueOverride != null) mapOf("value" to valueOverride) else emptyMap())
             val entry = CommandLogEntry(
                 id = logCounter++,
                 timeLabel = timeFormat.format(Date()),
@@ -1499,7 +1512,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     fun setEnbSlider(key: String, command: String, value: Float) {
         _uiState.update { it.copy(sliderValues = it.sliderValues + (key to value)) }
         viewModelScope.launch {
-            val res = bridge.exec(command, mapOf("key" to key, "value" to "%.2f".format(value)))
+            val res = checkedExec(command, mapOf("key" to key, "value" to "%.2f".format(value)))
             if (!res.ok) showToast(res.raw, isError = true)
         }
     }
@@ -1507,7 +1520,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     fun setEnbToggle(key: String, command: String, enabled: Boolean) {
         _uiState.update { it.copy(enbToggles = it.enbToggles + (key to enabled)) }
         viewModelScope.launch {
-            val res = bridge.exec(command, mapOf("key" to key, "value" to enabled))
+            val res = checkedExec(command, mapOf("key" to key, "value" to enabled))
             showToast(if (res.ok) "$key = $enabled" else res.raw, isError = !res.ok)
         }
     }
@@ -1523,7 +1536,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         viewModelScope.launch {
-            val res = bridge.exec(command, mapOf("key" to key, "value" to index))
+            val res = checkedExec(command, mapOf("key" to key, "value" to index))
             showToast(if (res.ok) res.message else res.raw, isError = !res.ok)
         }
     }
@@ -1602,7 +1615,7 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun resetSandboxSaves() {
-        showToast("Sandbox 100% direset ke template SGTA50000 (Story aman)")
+        showToast("Reset Sandbox belum terintegrasi; tidak ada file yang diubah.", isError = true)
     }
 
     fun updateReleaseJson(raw: String) {
@@ -1610,16 +1623,9 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun checkUpdatesMock() {
-        val res = runCatching {
-            val obj = JSONObject(_uiState.value.releaseJsonText)
-            val schema = obj.optInt("schema", 0)
-            val remoteVer = obj.optJSONObject("apk")?.optInt("versionCode", 0) ?: 0
-            if (schema != 1) "Error: schema wajib 1 (ditemukan $schema)"
-            else if (remoteVer > 1) "Pembaruan tersedia: versionCode $remoteVer (lokal 1)"
-            else "Sudah versi terbaru • versionCode 1 (v1.0)"
-        }.getOrElse { "JSON tidak valid: ${it.message}" }
-        _uiState.update { it.copy(updateCheckResult = res) }
-        showToast(res, isError = res.startsWith("Error") || res.startsWith("JSON"))
+        val message = "Pemeriksaan update belum terintegrasi ke server produksi."
+        _uiState.update { it.copy(updateCheckResult = message) }
+        showToast(message, isError = true)
     }
 
     fun setLauncherTab(tab: LauncherTab) {
@@ -1667,11 +1673,14 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun cancelLaunch() {
+        launchGeneration++
         launchJob?.cancel()
         launchJob = null
         _uiState.update {
             it.copy(
                 isLaunching = false,
+                bridgeConnected = false,
+                runtimeSessionId = null,
                 launchProgress = 0f,
                 launchStepIndex = 0,
                 launchCurrentLabel = ""
@@ -1680,78 +1689,138 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         showToast("Peluncuran dibatalkan")
     }
 
-    fun runLaunchSimulation() {
-        if (_uiState.value.isLaunching) return
-        val ver = _uiState.value.gameVersion
-        val mode = _uiState.value.sessionMode
-        val args = _uiState.value.cliSettings.buildArgsPreview()
-        val steps = listOf(
-            "Menyusun argumen CLI peluncuran ($args)" to "1. LauncherActivity: menyusun CLI ($args)",
-            "Mendeteksi versi data ${ver.label}" to "2. GameVersionDetector: ${ver.label} -> ${ver.activityClass}",
-            "Menyiapkan direktori sesi (${if (mode == SessionMode.SANDBOX) "sandbox" else "story"})" to "3. Pre-super: setenv GTAV_GAME_DIR & GTAV_USER_DIR (${if (mode == SessionMode.SANDBOX) "sandbox_userdata" else "userdata"})",
-            "Memuat ${ver.engineLib} & layer redirect" to "4. EarlyHooks: load ${ver.engineLib} + native redirect layer",
-            "Menginisialisasi runtime grafis & shader" to "5. super.onCreate: ANativeActivity_onCreate (simulasi)",
-            "Menyiapkan modul SIMP Trainer" to "6. NativeInit: ${if (_uiState.value.trainerEnabled) "initSafe() + ${ver.trainerLib} siap" else "trainer OFF (helper only)"}",
-            "Menghubungkan overlay ke game" to "7. OverlayService: ${if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW else "SIMP TRAINER overlay terhubung"}"
-        )
-        launchJob?.cancel()
+    private suspend fun verifiedStatus(version: GameDataVersion, mode: SessionMode, sessionId: String?): Boolean {
+        if (!RuntimeSessionGate.validSessionId(sessionId)) return false
+        val status: BridgeStatus = try {
+            withTimeoutOrNull(1_500L) { withContext(Dispatchers.IO) { bridge.getStatus() } }
+                ?: return false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return false
+        }
+        return RuntimeSessionGate.matches(sessionId, status.sessionId) &&
+            RuntimeLaunchPolicy.verified(status.connected, status.isMock, status.gameVersion.label,
+                status.mode.name, version.label, mode.name)
+    }
+
+    private suspend fun checkedExec(command: String, args: Map<String, Any?>): CommandResult {
+        val snapshot = _uiState.value
+        if (snapshot.sessionMode == SessionMode.ONLINE) return CommandResult.onlineBlocked()
+        if (!snapshot.trainerEnabled || !snapshot.bridgeConnected ||
+            !verifiedStatus(snapshot.gameVersion, snapshot.sessionMode, snapshot.runtimeSessionId)) {
+            return CommandResult(false, -10, "Runtime trainer belum terhubung", "-10|Runtime trainer belum terhubung")
+        }
+        val current = _uiState.value
+        if (!current.trainerEnabled || !current.bridgeConnected || current.gameVersion != snapshot.gameVersion ||
+            current.sessionMode != snapshot.sessionMode || current.runtimeSessionId != snapshot.runtimeSessionId) {
+            return CommandResult(false, -10, "Sesi game berubah", "-10|Sesi game berubah")
+        }
+        val sessionId = snapshot.runtimeSessionId ?: return CommandResult(false, -15, "Token sesi diperlukan", "-15|Token sesi diperlukan")
+        return try {
+            withTimeoutOrNull(3_000L) { withContext(Dispatchers.IO) { bridge.execForSession(sessionId, command, args) } }
+                ?: CommandResult(false, -11, "Command timeout", "-11|Command timeout")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            CommandResult(false, -12, "Runtime command gagal", "-12|Runtime command gagal")
+        }
+    }
+
+    // External handoff is a separate path, never a fake RuntimeLaunchRequest.
+    // Only the Home Play button may use it; Save Manager and other integrated paths stay gated.
+    val hasIntegratedLaunch: Boolean
+        get() = onRuntimeLaunchRequested != null
+
+    fun requestPlayFromHome() {
+        val state = _uiState.value
+        if (state.isLaunching || state.bridgeConnected || state.isInGame) return
+        if (hasIntegratedLaunch) {
+            requestGameLaunch()
+            return
+        }
+        val result = ExternalGameLauncher.open(getApplication<Application>(), state.gameVersion.label)
+        _uiState.update {
+            it.copy(bridgeConnected = false, isInGame = false, runtimeSessionId = null,
+                launchProgress = 0f, launchStepIndex = 0, launchCurrentLabel = "",
+                launchLogs = listOf(result.message))
+        }
+        showToast(result.message, isError = !result.handoffRequested)
+    }
+
+    fun requestGameLaunch() {
+        val snapshot = _uiState.value
+        if (snapshot.isLaunching || snapshot.bridgeConnected) return
+        val launch = onRuntimeLaunchRequested
+        if (!RuntimeLaunchPolicy.canRequest(snapshot.gameVersion.label, snapshot.sessionMode.name,
+                bridge !is AndroidGameBridgeStub, launch != null)) {
+            val reason = when {
+                snapshot.gameVersion != GameDataVersion.V1_61_1 -> "Phase 1 hanya mendukung baseline 1.61.1."
+                snapshot.sessionMode == SessionMode.ONLINE -> "Phase 1 hanya mendukung sesi offline."
+                else -> "Runtime adapter belum dipasang. Game belum diluncurkan."
+            }
+            _uiState.update { it.copy(bridgeConnected = false, isInGame = false, launchLogs = listOf(reason)) }
+            showToast(reason, isError = true)
+            return
+        }
+        val realLaunch = launch ?: return
+        val request = RuntimeLaunchRequest.new(snapshot.sessionMode, snapshot.gameVersion, snapshot.trainerEnabled)
+        val generation = ++launchGeneration
         launchJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLaunching = true,
-                    launchLogs = emptyList(),
-                    launchProgress = 0.04f,
-                    launchStepIndex = 0,
-                    launchTotalSteps = steps.size,
-                    launchCurrentLabel = steps.first().first
-                )
-            }
-            steps.forEachIndexed { idx, (label, logLine) ->
-                _uiState.update {
-                    it.copy(
-                        launchStepIndex = idx + 1,
-                        launchCurrentLabel = label,
-                        launchProgress = ((idx + 1).toFloat() / steps.size.toFloat()).coerceIn(0f, 1f),
-                        launchLogs = it.launchLogs + logLine
-                    )
+            _uiState.update { it.copy(isLaunching = true, isInGame = false, bridgeConnected = false, runtimeSessionId = request.sessionId,
+                launchProgress = 0.15f, launchStepIndex = 1, launchTotalSteps = 2,
+                launchCurrentLabel = "Meminta peluncuran runtime", launchLogs = emptyList()) }
+            try {
+                val accepted = realLaunch(request)
+                if (!accepted) {
+                    showToast("Runtime menolak permintaan peluncuran.", isError = true)
+                    _uiState.update { it.copy(launchLogs = listOf("Permintaan peluncuran ditolak.")) }
+                    return@launch
                 }
-                delay(520)
-            }
-            delay(380)
-            val handledByRealLauncher = onRealLaunchRequested?.invoke(mode, ver, _uiState.value.trainerEnabled) == true
-            _uiState.update {
-                it.copy(
-                    isLaunching = false,
-                    launchProgress = 1f,
-                    isInGame = if (handledByRealLauncher) it.isInGame else true,
-                    isMinimized = if (handledByRealLauncher) it.isMinimized else !it.trainerEnabled,
-                    activeTab = RailTab.HOME,
-                    submenuStack = emptyList(),
-                    activeModal = WorkspaceModal.NONE
-                )
-            }
-            launchJob = null
-            if (!handledByRealLauncher) {
-                showToast(
-                    if (mode == SessionMode.ONLINE) CommandResult.ONLINE_BLOCKED_RAW
-                    else if (_uiState.value.trainerEnabled) "Game berjalan • SIMP TRAINER aktif"
-                    else "Game berjalan • Trainer SIMP nonaktif",
-                    isError = mode == SessionMode.ONLINE
-                )
+                _uiState.update { it.copy(launchProgress = 0.5f, launchStepIndex = 2,
+                    launchCurrentLabel = "Menunggu konfirmasi koneksi runtime",
+                    launchLogs = listOf("Permintaan diterima; sesi belum terverifikasi.")) }
+                val ready = withTimeoutOrNull(15_000L) {
+                    var confirmed = false
+                    while (!confirmed) {
+                        confirmed = verifiedStatus(snapshot.gameVersion, snapshot.sessionMode, request.sessionId)
+                        if (!confirmed) delay(500L)
+                    }
+                    confirmed
+                } == true
+                val stillRequested = _uiState.value.gameVersion == snapshot.gameVersion &&
+                    _uiState.value.sessionMode == snapshot.sessionMode &&
+                    _uiState.value.runtimeSessionId == request.sessionId
+                val verified = ready && stillRequested
+                val message = if (verified) "Sesi game terverifikasi. Overlay belum terintegrasi."
+                    else "Sesi game belum terverifikasi. Periksa runtime dan coba lagi."
+                // Keep the launcher visible. An empty Compose stage is not the native viewport.
+                _uiState.update { it.copy(bridgeConnected = verified, isInGame = false,
+                    runtimeSessionId = if (verified) request.sessionId else null,
+                    launchProgress = if (verified) 1f else 0f, launchLogs = it.launchLogs + message) }
+                showToast(message, isError = !verified)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update { it.copy(bridgeConnected = false, launchLogs = listOf("Runtime gagal diluncurkan.")) }
+                showToast("Runtime gagal diluncurkan.", isError = true)
+            } finally {
+                if (generation == launchGeneration) {
+                    _uiState.update { it.copy(isLaunching = false, launchCurrentLabel = "",
+                        runtimeSessionId = if (it.bridgeConnected) it.runtimeSessionId else null) }
+                    launchJob = null
+                }
             }
         }
     }
 
+    @Deprecated("Use requestGameLaunch; no simulated game launch exists.")
+    fun runLaunchSimulation() = requestGameLaunch()
+
     fun runBenchmarkMock() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(benchmarkSummary = "Mengukur frame pacing (mock)...") }
-            delay(750)
-            val avg = Random.nextInt(52, 60)
-            val p99 = Random.nextInt(38, 49)
-            _uiState.update {
-                it.copy(benchmarkSummary = "Avg $avg FPS • 1% Low $p99 FPS • ${_uiState.value.cliSettings.width}×${_uiState.value.cliSettings.height}")
-            }
-        }
+        val message = "Benchmark belum tersedia: runtime telemetry belum terintegrasi."
+        _uiState.update { it.copy(benchmarkSummary = message) }
+        showToast(message, isError = true)
     }
 
     fun resetAppPreferences() {
@@ -1796,3 +1865,4 @@ class SimpleViewModel(application: Application) : AndroidViewModel(application) 
         showToast("Pengaturan UI direset")
     }
 }
+

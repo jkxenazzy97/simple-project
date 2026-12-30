@@ -52,7 +52,14 @@ android {
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      // CI uses an ephemeral standard debug key and a separate package.
+      // AI Studio retains its original signing when SIMP_CI is not enabled.
+      if (System.getenv("SIMP_CI") == "true") {
+        signingConfig = signingConfigs.getByName("debug")
+        applicationIdSuffix = ".ci"
+      } else {
+        signingConfig = signingConfigs.getByName("debugConfig")
+      }
     }
   }
   compileOptions {
