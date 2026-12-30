@@ -24,13 +24,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Ensure Android SDK platform 37
+      - name: Ensure Android SDK platform 36
         shell: bash
         run: |
           set -euo pipefail
           sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           test -n "$sdk_root"
-          if [[ ! -f "$sdk_root/platforms/android-37/android.jar" ]]; then
+          if [[ ! -f "$sdk_root/platforms/android-36/android.jar" ]]; then
             manager="$(command -v sdkmanager || true)"
             if [[ -z "$manager" ]]; then
               manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
@@ -39,9 +39,9 @@ jobs:
               echo "::error::Android command line tools are missing from SDK root $sdk_root"
               exit 1
             fi
-            "$manager" --sdk_root="$sdk_root" --channel=3 --install "platforms;android-37"
+            "$manager" --sdk_root="$sdk_root" --channel=3 --install "platforms;android-36"
           fi
-          test -f "$sdk_root/platforms/android-37/android.jar"
+          test -f "$sdk_root/platforms/android-36/android.jar"
       - name: Build debug APK and instrumentation test APK
         run: bash gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Run JVM unit tests

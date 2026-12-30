@@ -10,12 +10,14 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  // AI Studio uses SDK 37; CI can compile an isolated debug variant against SDK 36.
+  val selectedSdk = if (System.getenv("SIMP_CI") == "true") 36 else 37
+  compileSdk { version = release(selectedSdk) { minorApiLevel = 0 } }
 
   defaultConfig {
     applicationId = "com.aistudio.simple.d4lqgm"
     minSdk = 24
-    targetSdk = 37
+    targetSdk = selectedSdk
     versionCode = 1
     versionName = "1.0"
 
